@@ -53,14 +53,3 @@ import { registerSchema, createMemorySchema } from '@life-memory/shared';
 ## Git workflow
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md) for branching conventions and commit rules.
-
-## Jira mapping (Sprint 1, items owned by Oussama Bouali)
-
-| Jira | Work |
-|------|------|
-| LM-211 | Node.js + Express backend project, routes/controllers/services pattern |
-| LM-212 | React + Vite frontend project |
-| LM-213 | Tailwind CSS, React Router, Axios, Lucide React configured |
-| LM-214 | `.env` strategy, validated backend env, no secrets in client |
-| LM-215 | Shared Zod schemas used from both workspaces |
-| LM-216 | Git repository, branch protection conventions and structure |
