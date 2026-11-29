@@ -1,0 +1,7 @@
+/**
+ * Single source of truth for request/response validation.
+ * Import from both the backend and the frontend:
+ *   import { registerSchema } from '@life-memory/shared';
+ */
+export * from './schemas/auth.js';
+export * from './schemas/memory.js';

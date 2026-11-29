@@ -1,0 +1,26 @@
+{
+  "name": "@life-memory/frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "React + Vite client for LIFE MEMORY",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@life-memory/shared": "0.1.0",
+    "axios": "^1.8.4",
+    "lucide-react": "^0.469.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.1.0",
+    "vite": "^6.2.0"
+  }
+}

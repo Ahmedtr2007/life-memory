@@ -1,0 +1,25 @@
+{
+  "name": "life-memory",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LIFE MEMORY - personal memory platform (monorepo foundation)",
+  "workspaces": [
+    "shared",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c cyan,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "npm run dev -w @life-memory/backend",
+    "dev:frontend": "npm run dev -w @life-memory/frontend",
+    "build": "npm run build -w @life-memory/frontend",
+    "start": "npm run start -w @life-memory/backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
