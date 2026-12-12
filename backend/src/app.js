@@ -17,8 +17,14 @@ app.use((_req, res) => {
 });
 
 app.use((error, _req, res, _next) => {
-  console.error(error);
-  res.status(error.status ?? 500).json({ error: error.message ?? 'Internal server error' });
+  const status = error.status ?? 500;
+  if (status >= 500) {
+    console.error(error);
+  }
+  res.status(status).json({
+    error: status >= 500 ? 'Internal server error' : error.message,
+    ...(error.details ? { details: error.details } : {}),
+  });
 });
 
 export default app;

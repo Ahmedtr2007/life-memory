@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import { health } from '../controllers/health.controller.js';
+import authRoutes from './auth.routes.js';
+import memoryRoutes from './memory.routes.js';
 
 const router = Router();
 
-// Feature routes will be mounted here as epics are implemented:
-// router.use('/auth', authRoutes);      // Epic 03
-// router.use('/memories', memoryRoutes); // Epic 05
-
 router.get('/health', health);
+router.use('/auth', authRoutes);
+router.use('/memories', memoryRoutes);
 
 export default router;

@@ -16,6 +16,9 @@ logs/
 *.log
 npm-debug.log*
 
+# Local file store (dev only, replaced by PostgreSQL in Epic 02)
+backend/data/
+
 # Runtime / OS
 .DS_Store
 Thumbs.db
