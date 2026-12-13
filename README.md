@@ -133,6 +133,9 @@ token as `Authorization: Bearer <token>`.
 | DELETE | `/api/auth/me` | ✅ | Delete the account and its data (LM-229) |
 | GET | `/api/memories` | ✅ | List the current user's memories |
 | POST | `/api/memories` | ✅ | Create a memory (LM-240) |
+| GET | `/api/memories/:id` | ✅ | Read one memory (owner only) (LM-241) |
+| PATCH | `/api/memories/:id` | ✅ | Partially update a memory (LM-241) |
+| DELETE | `/api/memories/:id` | ✅ | Delete a memory (LM-241) |
 
 ### Scaffolded resources (LM-222)
 
