@@ -17,7 +17,7 @@ const storeFile = process.env.STORE_FILE
 let cache = null;
 let writeQueue = Promise.resolve();
 
-const emptyState = () => ({ users: [], memories: [] });
+const emptyState = () => ({ users: [], memories: [], authTokens: [] });
 
 async function load() {
   if (cache) return cache;
@@ -31,6 +31,7 @@ async function load() {
 
   cache.users ??= [];
   cache.memories ??= [];
+  cache.authTokens ??= [];
   return cache;
 }
 
@@ -92,7 +93,53 @@ export const db = {
       if (index === -1) return false;
       state.users.splice(index, 1);
       state.memories = state.memories.filter((memory) => memory.userId !== id);
+      state.authTokens = state.authTokens.filter((token) => token.userId !== id);
       return true;
+    });
+  },
+
+  /* One-time tokens for email verification / password reset (LM-227). */
+  createAuthToken(token) {
+    return mutate((state) => {
+      // Drop expired rows opportunistically so the file cannot grow forever.
+      const now = new Date().toISOString();
+      state.authTokens = state.authTokens.filter((item) => item.expiresAt > now);
+      state.authTokens.push(token);
+      return token;
+    });
+  },
+
+  findAuthTokenByHash(tokenHash) {
+    return read(
+      (state) => state.authTokens.find((token) => token.tokenHash === tokenHash) ?? null,
+    );
+  },
+
+  findLatestAuthTokenForUser(userId, type) {
+    return read((state) => {
+      const matches = state.authTokens
+        .filter((token) => token.userId === userId && token.type === type)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return matches[0] ?? null;
+    });
+  },
+
+  deleteAuthToken(id) {
+    return mutate((state) => {
+      const index = state.authTokens.findIndex((token) => token.id === id);
+      if (index === -1) return false;
+      state.authTokens.splice(index, 1);
+      return true;
+    });
+  },
+
+  deleteAuthTokensForUser(userId, type) {
+    return mutate((state) => {
+      const before = state.authTokens.length;
+      state.authTokens = state.authTokens.filter(
+        (token) => token.userId !== userId || (type && token.type !== type),
+      );
+      return before - state.authTokens.length;
     });
   },
 
@@ -123,6 +170,7 @@ export function publicUser(user) {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
+    emailVerified: Boolean(user.emailVerified),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };

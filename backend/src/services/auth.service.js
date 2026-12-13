@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
+import { env } from '../config/env.js';
 import { db, publicUser } from '../db/store.js';
 import { HttpError } from '../lib/http-error.js';
+import { sendPasswordResetEmail, sendVerificationEmail } from '../lib/mailer.js';
+import {
+  RESEND_COOLDOWN_MS,
+  TOKEN_TYPES,
+  expiresAt,
+  generateToken,
+  hashToken,
+} from '../lib/one-time-tokens.js';
 import { issueTokens, verifyToken } from '../lib/tokens.js';
 
 const SALT_ROUNDS = 10;
@@ -12,6 +21,66 @@ async function sessionFor(user) {
     user: publicUser(user),
     tokens: issueTokens(user),
   };
+}
+
+/**
+ * When no real transport is configured we hand the link back to the caller so
+ * the flow is testable locally. Never enabled in production.
+ */
+function devMailLinks() {
+  return env.NODE_ENV !== 'production' && env.MAIL_TRANSPORT === 'console';
+}
+
+async function issueOneTimeToken(user, type) {
+  const token = generateToken();
+  await db.createAuthToken({
+    id: randomUUID(),
+    userId: user.id,
+    type,
+    tokenHash: hashToken(token),
+    createdAt: now(),
+    expiresAt: expiresAt(type),
+  });
+  return token;
+}
+
+async function withinCooldown(user, type) {
+  const latest = await db.findLatestAuthTokenForUser(user.id, type);
+  if (!latest) return false;
+  return Date.now() - new Date(latest.createdAt).getTime() < RESEND_COOLDOWN_MS;
+}
+
+async function consumeToken(token, type) {
+  const record = await db.findAuthTokenByHash(hashToken(token));
+  if (!record || record.type !== type) {
+    throw new HttpError(400, 'This link is invalid or has already been used');
+  }
+  if (record.expiresAt <= now()) {
+    await db.deleteAuthToken(record.id);
+    throw new HttpError(400, 'This link has expired. Request a new one.');
+  }
+  return record;
+}
+
+/** Send (or resend) the verification email, respecting a small cooldown. */
+async function sendVerification(user, { force = false } = {}) {
+  if (user.emailVerified) {
+    return { sent: false, alreadyVerified: true };
+  }
+  if (!force && (await withinCooldown(user, TOKEN_TYPES.VERIFY_EMAIL))) {
+    return { sent: false, cooldown: true };
+  }
+
+  await db.deleteAuthTokensForUser(user.id, TOKEN_TYPES.VERIFY_EMAIL);
+  const token = await issueOneTimeToken(user, TOKEN_TYPES.VERIFY_EMAIL);
+
+  try {
+    const { url } = await sendVerificationEmail(user, token);
+    return { sent: true, ...(devMailLinks() ? { devUrl: url } : {}) };
+  } catch (error) {
+    console.error('[auth] could not send the verification email', error);
+    return { sent: false, error: true };
+  }
 }
 
 export async function register({ email, password, displayName }) {
@@ -26,12 +95,16 @@ export async function register({ email, password, displayName }) {
     email,
     passwordHash: await bcrypt.hash(password, SALT_ROUNDS),
     displayName: displayName || email.split('@')[0],
+    emailVerified: false,
     tokenVersion: 0,
     createdAt: timestamp,
     updatedAt: timestamp,
   });
 
-  return sessionFor(user);
+  const session = await sessionFor(user);
+  const verification = await sendVerification(user);
+
+  return { ...session, verification };
 }
 
 export async function login({ email, password }) {
@@ -71,7 +144,9 @@ export function getProfile(user) {
 }
 
 export async function updateProfile(user, patch) {
-  if (patch.email && patch.email !== user.email) {
+  const emailChanged = Boolean(patch.email && patch.email !== user.email);
+
+  if (emailChanged) {
     const taken = await db.findUserByEmail(patch.email);
     if (taken) {
       throw new HttpError(409, 'That email is already in use');
@@ -80,10 +155,81 @@ export async function updateProfile(user, patch) {
 
   const updated = await db.updateUser(user.id, {
     ...patch,
+    // A new address is unverified until the owner clicks the link we send below.
+    ...(emailChanged ? { emailVerified: false } : {}),
     updatedAt: now(),
   });
 
+  const verification = emailChanged ? await sendVerification(updated) : null;
+
+  return {
+    user: publicUser(updated),
+    ...(verification ? { verification } : {}),
+  };
+}
+
+export async function resendVerification(user) {
+  return sendVerification(user);
+}
+
+export async function verifyEmail({ token }) {
+  const record = await consumeToken(token, TOKEN_TYPES.VERIFY_EMAIL);
+  const user = await db.findUserById(record.userId);
+  if (!user) {
+    throw new HttpError(400, 'This link is no longer valid');
+  }
+
+  const updated = await db.updateUser(user.id, {
+    emailVerified: true,
+    updatedAt: now(),
+  });
+  await db.deleteAuthToken(record.id);
+
   return publicUser(updated);
+}
+
+export async function requestPasswordReset({ email }) {
+  const user = await db.findUserByEmail(email);
+  let devUrl;
+
+  if (user && !(await withinCooldown(user, TOKEN_TYPES.RESET_PASSWORD))) {
+    await db.deleteAuthTokensForUser(user.id, TOKEN_TYPES.RESET_PASSWORD);
+    const token = await issueOneTimeToken(user, TOKEN_TYPES.RESET_PASSWORD);
+
+    try {
+      const sent = await sendPasswordResetEmail(user, token);
+      if (devMailLinks()) devUrl = sent.url;
+    } catch (error) {
+      // Stay silent: surfacing delivery errors would reveal that the account exists.
+      console.error('[auth] could not send the password reset email', error);
+    }
+  }
+
+  return {
+    message: 'If an account exists for that email, a password reset link has been sent.',
+    ...(devUrl ? { devUrl } : {}),
+  };
+}
+
+export async function resetPassword({ token, password }) {
+  const record = await consumeToken(token, TOKEN_TYPES.RESET_PASSWORD);
+  const user = await db.findUserById(record.userId);
+  if (!user) {
+    throw new HttpError(400, 'This link is no longer valid');
+  }
+
+  const updated = await db.updateUser(user.id, {
+    passwordHash: await bcrypt.hash(password, SALT_ROUNDS),
+    // Invalidate every existing access/refresh token.
+    tokenVersion: (user.tokenVersion ?? 0) + 1,
+    updatedAt: now(),
+  });
+
+  await db.deleteAuthToken(record.id);
+  await db.deleteAuthTokensForUser(user.id, TOKEN_TYPES.RESET_PASSWORD);
+
+  // Sign the user straight back in with a brand new session.
+  return sessionFor(updated);
 }
 
 export async function changePassword(user, { currentPassword, newPassword }) {

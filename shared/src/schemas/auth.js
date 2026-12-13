@@ -57,3 +57,35 @@ export const deleteAccountSchema = z
     password: z.string().min(1, 'Password is required to delete the account'),
   })
   .strict();
+
+/**
+ * One-time tokens (email verification / password reset) are 43-char base64url
+ * strings. A minimum length keeps obviously malformed input out of the DB.
+ */
+export const oneTimeTokenSchema = z
+  .string()
+  .trim()
+  .min(20, 'This link is invalid or incomplete')
+  .max(200);
+
+/** POST /api/auth/forgot-password */
+export const forgotPasswordSchema = z
+  .object({
+    email: emailSchema,
+  })
+  .strict();
+
+/** POST /api/auth/reset-password */
+export const resetPasswordSchema = z
+  .object({
+    token: oneTimeTokenSchema,
+    password: passwordSchema,
+  })
+  .strict();
+
+/** POST /api/auth/verify-email */
+export const verifyEmailSchema = z
+  .object({
+    token: oneTimeTokenSchema,
+  })
+  .strict();

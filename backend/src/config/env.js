@@ -11,6 +11,13 @@ const envSchema = z
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     JWT_SECRET: z.string().min(16).optional(),
     DATABASE_URL: z.string().optional(),
+
+    // Links inside transactional emails point at the web client (LM-227).
+    FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+    MAIL_FROM: z.string().default('LIFE MEMORY <no-reply@life-memory.app>'),
+    // "console" prints emails to the server log; "webhook" POSTs them as JSON.
+    MAIL_TRANSPORT: z.enum(['console', 'webhook']).default('console'),
+    MAIL_WEBHOOK_URL: z.string().url().optional(),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production' && !value.JWT_SECRET) {
