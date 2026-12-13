@@ -172,13 +172,18 @@ repository so swapping the store does not change the API.
 ### Transactional email (LM-227)
 
 Password reset and email verification links are generated server-side and stored as SHA-256
-hashes with an expiry (1 hour for resets, 24 hours for verification). No mail provider is
-configured by default, so `MAIL_TRANSPORT=console` prints each email — including the link — to the
-backend log. In development the API also returns a `devUrl`/`verification.devUrl` field so the
-flow can be tested without a mailbox. Neither happens in production.
+hashes with an expiry (1 hour for resets, 24 hours for verification). Tokens are burned
+atomically in a single serialized write, so a link can only ever be used once even under
+concurrent requests.
 
-To hand emails to a provider, set `MAIL_TRANSPORT=webhook` and `MAIL_WEBHOOK_URL`; the API POSTs
-`{ from, to, subject, text, html }` as JSON to that URL.
+No mail provider is configured by default, so `MAIL_TRANSPORT=console` prints each email —
+including the link — to the backend log; that is how you test the reset flow locally. The API
+also returns a `devUrl`/`verification.devUrl` field only when you explicitly set
+`DEV_MAIL_LINKS=true` (never allowed in production). `POST /api/auth/forgot-password` is
+unauthenticated and therefore never returns the reset link, whatever the configuration.
+
+To hand emails to a provider, set `MAIL_TRANSPORT=webhook` and `MAIL_WEBHOOK_URL` (both are
+required together); the API POSTs `{ from, to, subject, text, html }` as JSON to that URL.
 
 ## Frontend routes
 

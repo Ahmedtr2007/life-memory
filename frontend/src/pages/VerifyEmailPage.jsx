@@ -1,6 +1,6 @@
 import { CheckCircle2, Loader2, MailWarning } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AuthLayout } from '../components/AuthLayout.jsx';
 import { Alert } from '../components/ui/Alert.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -10,6 +10,7 @@ import { apiErrorMessage } from '../lib/api.js';
 /** Landing page for the emailed verification link (LM-227). */
 export function VerifyEmailPage() {
   const { user, verifyEmail } = useAuth();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
 
@@ -78,7 +79,7 @@ export function VerifyEmailPage() {
               Your email address is verified.
             </span>
           </Alert>
-          <Button type="button" className="w-full" onClick={() => window.location.assign(user ? '/dashboard' : '/login')}>
+          <Button type="button" className="w-full" onClick={() => navigate(user ? '/dashboard' : '/login')}>
             Continue
           </Button>
         </div>

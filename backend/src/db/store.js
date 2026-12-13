@@ -142,10 +142,23 @@ export const db = {
     });
   },
 
-  findAuthTokenByHash(tokenHash) {
-    return read(
-      (state) => state.authTokens.find((token) => token.tokenHash === tokenHash) ?? null,
-    );
+  /**
+   * Validate and burn a one-time token in a single serialized write. Reading and
+   * deleting in separate steps would let two concurrent requests present the same
+   * link and both succeed (the second reset would overwrite the first password).
+   * Returns { status: 'ok' | 'invalid' | 'expired', token? }.
+   */
+  consumeAuthToken(tokenHash, type) {
+    return mutate((state) => {
+      const index = state.authTokens.findIndex(
+        (token) => token.tokenHash === tokenHash && token.type === type,
+      );
+      if (index === -1) return { status: 'invalid' };
+
+      const [token] = state.authTokens.splice(index, 1);
+      if (token.expiresAt <= new Date().toISOString()) return { status: 'expired' };
+      return { status: 'ok', token };
+    });
   },
 
   findLatestAuthTokenForUser(userId, type) {
@@ -154,15 +167,6 @@ export const db = {
         .filter((token) => token.userId === userId && token.type === type)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       return matches[0] ?? null;
-    });
-  },
-
-  deleteAuthToken(id) {
-    return mutate((state) => {
-      const index = state.authTokens.findIndex((token) => token.id === id);
-      if (index === -1) return false;
-      state.authTokens.splice(index, 1);
-      return true;
     });
   },
 

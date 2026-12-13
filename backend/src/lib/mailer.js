@@ -10,7 +10,13 @@ import { TOKEN_TYPES, buildLink } from './one-time-tokens.js';
  * service (Resend, Postmark, a relay, ...) without adding an SMTP dependency.
  */
 async function deliver({ to, subject, text, html }) {
-  if (env.MAIL_TRANSPORT === 'webhook' && env.MAIL_WEBHOOK_URL) {
+  if (env.MAIL_TRANSPORT === 'webhook') {
+    // env.js already requires the URL, but never fall back to logging a message
+    // (which carries the one-time link) if configuration drifts.
+    if (!env.MAIL_WEBHOOK_URL) {
+      throw new Error('MAIL_TRANSPORT=webhook requires MAIL_WEBHOOK_URL');
+    }
+
     const response = await fetch(env.MAIL_WEBHOOK_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -25,6 +31,13 @@ async function deliver({ to, subject, text, html }) {
   console.info(
     ['', '─── outbound email ─────────────────────────────', `To: ${to}`, `Subject: ${subject}`, '', text, '────────────────────────────────────────────────', ''].join('\n'),
   );
+}
+
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/** User-controlled values (display names) must not inject markup into emails. */
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => HTML_ESCAPES[char]);
 }
 
 function layout(title, body, buttonLabel, url) {
@@ -68,7 +81,7 @@ export async function sendVerificationEmail(user, token) {
     text,
     html: layout(
       'Confirm your email',
-      `Hi ${user.displayName}, welcome to LIFE MEMORY. Confirm your email address to finish securing your account. This link expires in 24 hours.`,
+      `Hi ${escapeHtml(user.displayName)}, welcome to LIFE MEMORY. Confirm your email address to finish securing your account. This link expires in 24 hours.`,
       'Confirm email',
       url,
     ),

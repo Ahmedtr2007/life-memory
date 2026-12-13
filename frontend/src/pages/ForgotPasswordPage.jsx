@@ -61,18 +61,6 @@ export function ForgotPasswordPage() {
         <div className="space-y-4">
           <Alert tone={result.failed ? 'error' : 'success'}>{result.message}</Alert>
 
-          {result.devUrl && (
-            <div className="rounded-xl border border-dashed border-brand-300 bg-brand-50/60 px-3.5 py-3 text-sm text-brand-800 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-200">
-              <p className="font-semibold">Development mail preview</p>
-              <p className="mt-1 text-xs opacity-80">
-                No mail transport is configured, so here is the link that would have been emailed.
-              </p>
-              <a className="mt-2 inline-block font-semibold underline break-all" href={result.devUrl}>
-                {result.devUrl}
-              </a>
-            </div>
-          )}
-
           <Button
             type="button"
             variant="secondary"

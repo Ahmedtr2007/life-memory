@@ -24,11 +24,17 @@ async function sessionFor(user) {
 }
 
 /**
- * When no real transport is configured we hand the link back to the caller so
- * the flow is testable locally. Never enabled in production.
+ * Handing the link back in the HTTP response is a local-development convenience
+ * and nothing more: it requires an explicit DEV_MAIL_LINKS=true opt-in, a
+ * non-production build and the console transport. Without it the link only
+ * appears in the backend log. Never enabled in production (env.js rejects it).
  */
 function devMailLinks() {
-  return env.NODE_ENV !== 'production' && env.MAIL_TRANSPORT === 'console';
+  return (
+    env.NODE_ENV !== 'production' &&
+    env.MAIL_TRANSPORT === 'console' &&
+    env.DEV_MAIL_LINKS
+  );
 }
 
 async function issueOneTimeToken(user, type) {
@@ -51,15 +57,16 @@ async function withinCooldown(user, type) {
 }
 
 async function consumeToken(token, type) {
-  const record = await db.findAuthTokenByHash(hashToken(token));
-  if (!record || record.type !== type) {
-    throw new HttpError(400, 'This link is invalid or has already been used');
-  }
-  if (record.expiresAt <= now()) {
-    await db.deleteAuthToken(record.id);
+  const result = await db.consumeAuthToken(hashToken(token), type);
+
+  if (result.status === 'expired') {
     throw new HttpError(400, 'This link has expired. Request a new one.');
   }
-  return record;
+  if (result.status !== 'ok') {
+    throw new HttpError(400, 'This link is invalid or has already been used');
+  }
+
+  return result.token;
 }
 
 /** Send (or resend) the verification email, respecting a small cooldown. */
@@ -183,31 +190,30 @@ export async function verifyEmail({ token }) {
     emailVerified: true,
     updatedAt: now(),
   });
-  await db.deleteAuthToken(record.id);
 
   return publicUser(updated);
 }
 
 export async function requestPasswordReset({ email }) {
   const user = await db.findUserByEmail(email);
-  let devUrl;
 
   if (user && !(await withinCooldown(user, TOKEN_TYPES.RESET_PASSWORD))) {
     await db.deleteAuthTokensForUser(user.id, TOKEN_TYPES.RESET_PASSWORD);
     const token = await issueOneTimeToken(user, TOKEN_TYPES.RESET_PASSWORD);
 
     try {
-      const sent = await sendPasswordResetEmail(user, token);
-      if (devMailLinks()) devUrl = sent.url;
+      await sendPasswordResetEmail(user, token);
     } catch (error) {
       // Stay silent: surfacing delivery errors would reveal that the account exists.
       console.error('[auth] could not send the password reset email', error);
     }
   }
 
+  // The response is identical whether or not the account exists, and it never
+  // carries the link: this endpoint is unauthenticated, so returning a reset URL
+  // would hand anyone a working takeover link for any address they can reach.
   return {
     message: 'If an account exists for that email, a password reset link has been sent.',
-    ...(devUrl ? { devUrl } : {}),
   };
 }
 
@@ -225,7 +231,8 @@ export async function resetPassword({ token, password }) {
     updatedAt: now(),
   });
 
-  await db.deleteAuthToken(record.id);
+  // The presented token was already burned atomically by consumeToken(); purge
+  // any sibling reset links so only one recovery link can ever be live.
   await db.deleteAuthTokensForUser(user.id, TOKEN_TYPES.RESET_PASSWORD);
 
   // Sign the user straight back in with a brand new session.
