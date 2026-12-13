@@ -6,8 +6,9 @@ const base =
 const variants = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800',
   secondary:
-    'bg-surface-0 text-slate-700 ring-1 ring-slate-300 hover:bg-surface-50 active:bg-surface-100',
-  ghost: 'text-slate-600 hover:bg-surface-100 hover:text-slate-900',
+    'bg-surface-0 text-slate-700 ring-1 ring-slate-300 hover:bg-surface-50 active:bg-surface-100 dark:text-slate-200 dark:ring-white/15 dark:hover:bg-white/5',
+  ghost:
+    'text-slate-600 hover:bg-surface-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white',
   danger: 'bg-rose-600 text-white hover:bg-rose-700 active:bg-rose-800',
 };
 

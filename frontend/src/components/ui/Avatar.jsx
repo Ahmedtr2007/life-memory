@@ -13,7 +13,7 @@ export function Avatar({ name, email, size = 'md', className = '' }) {
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-accent-500 font-semibold text-white ring-2 ring-white ${sizes[size]} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-accent-500 font-semibold text-white ring-2 ring-surface-0 ${sizes[size]} ${className}`}
       aria-hidden="true"
     >
       {initials(name, email)}

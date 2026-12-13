@@ -9,7 +9,7 @@ export function ProtectedRoute({ children }) {
   if (booting) {
     return (
       <div className="grid min-h-screen place-items-center bg-surface-50">
-        <Loader2 className="size-8 animate-spin text-brand-600" aria-label="Loading" />
+        <Loader2 className="size-8 animate-spin text-brand-600 dark:text-brand-300" aria-label="Loading" />
       </div>
     );
   }
