@@ -70,8 +70,14 @@ export function ProfilePage() {
 
     setSavingProfile(true);
     try {
-      await updateProfile(result.data);
-      setProfileFeedback({ tone: 'success', message: 'Your profile has been updated.' });
+      const { verification } = await updateProfile(result.data);
+      setProfileFeedback({
+        tone: 'success',
+        message:
+          verification?.sent
+            ? 'Profile updated. We sent a verification link to your new email address.'
+            : 'Your profile has been updated.',
+      });
     } catch (error) {
       setProfileFeedback({
         tone: 'error',
@@ -155,23 +161,27 @@ export function ProfilePage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
-        <h1 className="text-3xl font-bold text-slate-900">Your profile</h1>
-        <p className="mt-2 text-slate-500">Manage your details, your password and your account.</p>
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Profile &amp; settings</h1>
+        <p className="mt-2 text-slate-500 dark:text-slate-400">
+          Manage your details, your password and your account.
+        </p>
       </header>
 
       <Card className="p-6 sm:p-8">
         <div className="flex items-center gap-4">
           <Avatar name={user?.displayName} email={user?.email} size="lg" />
           <div className="min-w-0">
-            <p className="truncate text-lg font-semibold text-slate-900">{user?.displayName}</p>
-            <p className="truncate text-sm text-slate-500">{user?.email}</p>
+            <p className="truncate text-lg font-semibold text-slate-900 dark:text-white">
+              {user?.displayName}
+            </p>
+            <p className="truncate text-sm text-slate-500 dark:text-slate-400">{user?.email}</p>
           </div>
         </div>
 
         <form onSubmit={handleProfileSubmit} className="mt-6 space-y-4" noValidate>
           <div className="flex items-center gap-2">
             <UserRound className="size-4 text-brand-600" aria-hidden="true" />
-            <h2 className="text-sm font-semibold tracking-wide text-slate-700 uppercase">
+            <h2 className="text-sm font-semibold tracking-wide text-slate-700 uppercase dark:text-slate-200">
               Personal details
             </h2>
           </div>
@@ -207,9 +217,11 @@ export function ProfilePage() {
       <Card className="p-6 sm:p-8">
         <div className="flex items-center gap-2">
           <KeyRound className="size-4 text-brand-600" aria-hidden="true" />
-          <h2 className="text-sm font-semibold tracking-wide text-slate-700 uppercase">Password</h2>
+          <h2 className="text-sm font-semibold tracking-wide text-slate-700 uppercase dark:text-slate-200">
+            Password
+          </h2>
         </div>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Changing your password signs out every other session.
         </p>
 
@@ -252,14 +264,14 @@ export function ProfilePage() {
         </form>
       </Card>
 
-      <Card className="p-6 ring-rose-200 sm:p-8">
+      <Card className="p-6 ring-rose-200 sm:p-8 dark:ring-rose-500/30">
         <div className="flex items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-300">
             <AlertTriangle className="size-5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Delete account</h2>
-            <p className="mt-1 text-sm text-slate-500">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Delete account</h2>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               Permanently delete your account and every memory attached to it. This cannot be undone.
             </p>
           </div>
@@ -280,7 +292,7 @@ export function ProfilePage() {
             icon={ShieldCheck}
           />
 
-          <label className="flex items-start gap-2.5 text-sm text-slate-600">
+          <label className="flex items-start gap-2.5 text-sm text-slate-600 dark:text-slate-300">
             <input
               type="checkbox"
               checked={confirmDelete}
@@ -288,7 +300,7 @@ export function ProfilePage() {
                 setConfirmDelete(event.target.checked);
                 setDeleteError('');
               }}
-              className="mt-0.5 size-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500"
+              className="mt-0.5 size-4 rounded border-slate-300 text-rose-600 focus:ring-rose-500 dark:border-white/20 dark:bg-white/5"
             />
             I understand that my account and all my memories will be permanently deleted.
           </label>

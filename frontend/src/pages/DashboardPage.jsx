@@ -1,6 +1,14 @@
-import { CalendarDays, Heart, MapPin, NotebookPen, UserRound } from 'lucide-react';
+import {
+  CalendarDays,
+  Heart,
+  MailWarning,
+  MapPin,
+  NotebookPen,
+  UserRound,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Button } from '../components/ui/Button.jsx';
 import { Card } from '../components/ui/Card.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { api } from '../lib/api.js';
@@ -15,8 +23,10 @@ function greeting() {
 }
 
 export function DashboardPage() {
-  const { user } = useAuth();
+  const { user, resendVerification, refreshUser } = useAuth();
   const [memories, setMemories] = useState(null);
+  const [resending, setResending] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -34,6 +44,41 @@ export function DashboardPage() {
       active = false;
     };
   }, []);
+
+  async function handleResend() {
+    setResending(true);
+    setResendFeedback(null);
+    try {
+      const result = await resendVerification();
+      if (result.alreadyVerified) {
+        await refreshUser();
+        setResendFeedback({ tone: 'success', message: 'Your email is already verified.' });
+      } else if (result.sent) {
+        setResendFeedback({
+          tone: 'success',
+          message: 'A fresh verification link is on its way.',
+          devUrl: result.devUrl,
+        });
+      } else if (result.cooldown) {
+        setResendFeedback({
+          tone: 'info',
+          message: 'We sent one recently — give it a minute before asking again.',
+        });
+      } else {
+        setResendFeedback({
+          tone: 'error',
+          message: 'We could not send the email. Please try again later.',
+        });
+      }
+    } catch {
+      setResendFeedback({
+        tone: 'error',
+        message: 'We could not send the email. Please try again later.',
+      });
+    } finally {
+      setResending(false);
+    }
+  }
 
   const memoryCount = memories?.length ?? 0;
   const recent = memories?.slice(0, 5) ?? [];
@@ -59,12 +104,67 @@ export function DashboardPage() {
   return (
     <div className="space-y-8">
       <header>
-        <p className="text-sm font-medium text-brand-600">{greeting()}, {user?.displayName}</p>
-        <h1 className="mt-1 text-3xl font-bold text-slate-900">Your memory space</h1>
-        <p className="mt-2 text-slate-500">
+        <p className="text-sm font-medium text-brand-600 dark:text-brand-300">
+          {greeting()}, {user?.displayName}
+        </p>
+        <h1 className="mt-1 text-3xl font-bold text-slate-900 dark:text-white">Your memory space</h1>
+        <p className="mt-2 text-slate-500 dark:text-slate-400">
           A calm place to keep the moments that matter — with more capture tools arriving soon.
         </p>
       </header>
+
+      {user && !user.emailVerified && (
+        <section className="rounded-card bg-amber-50 p-4 ring-1 ring-amber-200 sm:p-5 dark:bg-amber-500/10 dark:ring-amber-500/30">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                <MailWarning className="size-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                  Verify your email address
+                </p>
+                <p className="mt-0.5 text-sm text-amber-800/90 dark:text-amber-200/80">
+                  We sent a confirmation link to{' '}
+                  <span className="font-medium break-all">{user.email}</span>. Confirming keeps your
+                  account recoverable.
+                </p>
+                {resendFeedback && (
+                  <p
+                    className={`mt-2 text-sm font-medium ${
+                      resendFeedback.tone === 'success'
+                        ? 'text-emerald-700 dark:text-emerald-300'
+                        : resendFeedback.tone === 'error'
+                          ? 'text-rose-700 dark:text-rose-300'
+                          : 'text-amber-900 dark:text-amber-200'
+                    }`}
+                  >
+                    {resendFeedback.message}
+                    {resendFeedback.devUrl && (
+                      <>
+                        {' '}
+                        <a className="underline break-all" href={resendFeedback.devUrl}>
+                          Open the link
+                        </a>
+                      </>
+                    )}
+                  </p>
+                )}
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={resending}
+              onClick={handleResend}
+              className="shrink-0 self-start"
+            >
+              Resend link
+            </Button>
+          </div>
+        </section>
+      )}
 
       <section className="relative overflow-hidden rounded-card bg-slate-950 p-6 text-white shadow-card sm:p-8">
         <div
@@ -82,7 +182,7 @@ export function DashboardPage() {
             so the next chapter can start right away.
           </p>
           <Link
-            to="/profile"
+            to="/settings"
             className="mt-6 inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-900 transition-colors hover:bg-slate-100"
           >
             <UserRound className="size-4" aria-hidden="true" />
@@ -94,14 +194,16 @@ export function DashboardPage() {
       <div className="grid gap-4 sm:grid-cols-3">
         {stats.map(({ label, value, Icon }) => (
           <Card key={label} className="flex items-center gap-4 p-5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-300">
               <Icon className="size-5" aria-hidden="true" />
             </span>
             <span className="min-w-0">
-              <span className="block text-xs font-medium tracking-wide text-slate-500 uppercase">
+              <span className="block text-xs font-medium tracking-wide text-slate-500 uppercase dark:text-slate-400">
                 {label}
               </span>
-              <span className="mt-0.5 block truncate text-sm font-semibold text-slate-900">{value}</span>
+              <span className="mt-0.5 block truncate text-sm font-semibold text-slate-900 dark:text-white">
+                {value}
+              </span>
             </span>
           </Card>
         ))}
@@ -110,37 +212,43 @@ export function DashboardPage() {
       <Card className="p-6">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Recent memories</h2>
-            <p className="text-sm text-slate-500">The latest moments you have saved.</p>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Recent memories</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              The latest moments you have saved.
+            </p>
           </div>
-          <span className="rounded-full bg-surface-100 px-3 py-1 text-xs font-semibold text-slate-600">
+          <span className="rounded-full bg-surface-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
             {memoryCount} total
           </span>
         </div>
 
         {memories === null ? (
-          <p className="mt-6 text-sm text-slate-500">Loading memories…</p>
+          <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">Loading memories…</p>
         ) : recent.length === 0 ? (
-          <div className="mt-6 flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-surface-50 px-6 py-10 text-center">
-            <span className="flex size-12 items-center justify-center rounded-2xl bg-white text-brand-500 ring-1 ring-slate-200">
+          <div className="mt-6 flex flex-col items-center rounded-xl border border-dashed border-slate-300 bg-surface-50 px-6 py-10 text-center dark:border-white/15 dark:bg-white/5">
+            <span className="flex size-12 items-center justify-center rounded-2xl bg-surface-0 text-brand-500 ring-1 ring-slate-200 dark:text-brand-300 dark:ring-white/10">
               <NotebookPen className="size-6" aria-hidden="true" />
             </span>
-            <p className="mt-3 text-sm font-semibold text-slate-800">No memories yet</p>
-            <p className="mt-1 max-w-sm text-sm text-slate-500">
+            <p className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">
+              No memories yet
+            </p>
+            <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
               Your memories will appear here as soon as the capture screen ships. The API that
               stores them is already live.
             </p>
           </div>
         ) : (
-          <ul className="mt-4 divide-y divide-slate-200">
+          <ul className="mt-4 divide-y divide-slate-200 dark:divide-white/10">
             {recent.map((memory) => (
               <li key={memory.id} className="flex items-start gap-3 py-3.5">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-50 text-accent-600">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-50 text-accent-600 dark:bg-accent-500/15 dark:text-accent-300">
                   <Heart className="size-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-900">{memory.title}</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+                  <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    {memory.title}
+                  </p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                     {memory.date && (
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays className="size-3.5" aria-hidden="true" />

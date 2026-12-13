@@ -21,7 +21,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   function update(field) {
@@ -61,7 +61,7 @@ export function RegisterPage() {
     setSubmitting(true);
     try {
       await register(payload);
-      navigate('/', { replace: true });
+      navigate('/dashboard', { replace: true });
     } catch (error) {
       setServerError(error.response?.data?.error ?? 'Could not create your account. Please try again.');
     } finally {

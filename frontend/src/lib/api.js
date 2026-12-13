@@ -8,6 +8,18 @@ export const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
+/**
+ * Best human-readable message from an API failure. Validation responses carry
+ * field-level `issues`; everything else falls back to `error` or a default.
+ */
+export function apiErrorMessage(error, fallback = 'Something went wrong. Please try again.') {
+  return (
+    error?.response?.data?.issues?.[0]?.message ??
+    error?.response?.data?.error ??
+    fallback
+  );
+}
+
 // Attach the current access token to every request (Epic 03).
 api.interceptors.request.use((config) => {
   const token = getSession()?.accessToken;
