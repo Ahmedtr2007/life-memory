@@ -45,11 +45,18 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
+  function rememberUser(nextUser) {
+    setUser(nextUser);
+    if (getSession()) {
+      setSession({ ...getSession(), user: nextUser });
+    }
+  }
+
   async function register(values) {
     const { data } = await api.post('/api/auth/register', values);
     persistSession(data);
     setUser(data.user);
-    return data.user;
+    return data;
   }
 
   async function login(values) {
@@ -59,11 +66,17 @@ export function AuthProvider({ children }) {
     return data.user;
   }
 
+  async function refreshUser() {
+    if (!getSession()?.accessToken) return null;
+    const { data } = await api.get('/api/auth/me');
+    rememberUser(data.user);
+    return data.user;
+  }
+
   async function updateProfile(values) {
     const { data } = await api.patch('/api/auth/me', values);
-    setUser(data.user);
-    setSession({ ...(getSession() ?? {}), user: data.user });
-    return data.user;
+    rememberUser(data.user);
+    return data;
   }
 
   async function changePassword(values) {
@@ -79,13 +92,51 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
+  /** LM-227: password recovery + verification. */
+  async function requestPasswordReset(email) {
+    const { data } = await api.post('/api/auth/forgot-password', { email });
+    return data;
+  }
+
+  async function resetPassword(values) {
+    const { data } = await api.post('/api/auth/reset-password', values);
+    persistSession(data);
+    setUser(data.user);
+    return data.user;
+  }
+
+  async function verifyEmail(token) {
+    const { data } = await api.post('/api/auth/verify-email', { token });
+    if (getSession()) rememberUser(data.user);
+    return data.user;
+  }
+
+  async function resendVerification() {
+    const { data } = await api.post('/api/auth/verify-email/resend');
+    return data;
+  }
+
   function logout() {
     clearSession();
     setUser(null);
   }
 
   const value = useMemo(
-    () => ({ user, booting, register, login, logout, updateProfile, changePassword, deleteAccount }),
+    () => ({
+      user,
+      booting,
+      register,
+      login,
+      logout,
+      refreshUser,
+      updateProfile,
+      changePassword,
+      deleteAccount,
+      requestPasswordReset,
+      resetPassword,
+      verifyEmail,
+      resendVerification,
+    }),
     [user, booting],
   );
 

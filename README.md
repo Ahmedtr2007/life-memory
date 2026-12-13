@@ -127,6 +127,10 @@ token as `Authorization: Bearer <token>`.
 | POST | `/api/auth/register` | — | Create an account (LM-230 / Epic 03) |
 | POST | `/api/auth/login` | — | Sign in |
 | POST | `/api/auth/refresh` | — | Exchange a refresh token |
+| POST | `/api/auth/forgot-password` | — | Email a password reset link (LM-227) |
+| POST | `/api/auth/reset-password` | — | Set a new password from that link |
+| POST | `/api/auth/verify-email` | — | Confirm an email address |
+| POST | `/api/auth/verify-email/resend` | ✅ | Resend the confirmation email |
 | GET | `/api/auth/me` | ✅ | Read the current profile (LM-228) |
 | PATCH | `/api/auth/me` | ✅ | Update name / email (LM-228) |
 | PUT | `/api/auth/me/password` | ✅ | Change password, invalidating other sessions |
@@ -164,6 +168,39 @@ lists. Both lookups return `404` for another user's resource.
 Until Epic 02 adds PostgreSQL + pgvector, data is persisted in `backend/data/db.json`
 (gitignored). Point `STORE_FILE` at another path if needed; services already talk to an async
 repository so swapping the store does not change the API.
+
+### Transactional email (LM-227)
+
+Password reset and email verification links are generated server-side and stored as SHA-256
+hashes with an expiry (1 hour for resets, 24 hours for verification). Tokens are burned
+atomically in a single serialized write, so a link can only ever be used once even under
+concurrent requests.
+
+No mail provider is configured by default, so `MAIL_TRANSPORT=console` prints each email —
+including the link — to the backend log; that is how you test the reset flow locally. The API
+also returns a `devUrl`/`verification.devUrl` field only when you explicitly set
+`DEV_MAIL_LINKS=true` (never allowed in production). `POST /api/auth/forgot-password` is
+unauthenticated and therefore never returns the reset link, whatever the configuration.
+
+To hand emails to a provider, set `MAIL_TRANSPORT=webhook` and `MAIL_WEBHOOK_URL` (both are
+required together); the API POSTs `{ from, to, subject, text, html }` as JSON to that URL.
+
+## Frontend routes
+
+| Route | Access | Screen |
+| --- | --- | --- |
+| `/` | Public | Landing page (LM-233) |
+| `/login`, `/register` | Public | Authentication |
+| `/forgot-password` | Public | Request a reset link |
+| `/reset-password?token=…` | Public | Choose a new password |
+| `/verify-email?token=…` | Public | Confirm an email address |
+| `/dashboard` | ✅ | Dashboard |
+| `/memories`, `/timeline`, `/assistant`, `/explore`, `/statistics` | ✅ | Navigation placeholders for later sprints |
+| `/settings` | ✅ | Profile, password and account deletion |
+
+The app shell (LM-234) uses a persistent sidebar on large screens and an off-canvas drawer on
+phones/tablets. Light/dark theming (LM-237) is class-based: `ThemeProvider` stores the choice in
+`localStorage` and toggles `.dark` on `<html>`. Layouts are responsive from 360 px up (LM-238).
 
 ## Git workflow
 

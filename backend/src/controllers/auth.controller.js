@@ -20,8 +20,8 @@ export async function me(req, res) {
 }
 
 export async function updateProfile(req, res) {
-  const user = await authService.updateProfile(req.user, req.body);
-  res.json({ user });
+  const { user, verification } = await authService.updateProfile(req.user, req.body);
+  res.json({ user, ...(verification ? { verification } : {}) });
 }
 
 export async function changePassword(req, res) {
@@ -31,5 +31,25 @@ export async function changePassword(req, res) {
 
 export async function deleteAccount(req, res) {
   const result = await authService.deleteAccount(req.user, req.body);
+  res.json(result);
+}
+
+export async function forgotPassword(req, res) {
+  const result = await authService.requestPasswordReset(req.body);
+  res.json(result);
+}
+
+export async function resetPassword(req, res) {
+  const session = await authService.resetPassword(req.body);
+  res.json(session);
+}
+
+export async function verifyEmail(req, res) {
+  const user = await authService.verifyEmail(req.body);
+  res.json({ user });
+}
+
+export async function resendVerification(req, res) {
+  const result = await authService.resendVerification(req.user);
   res.json(result);
 }

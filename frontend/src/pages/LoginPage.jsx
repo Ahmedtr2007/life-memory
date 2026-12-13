@@ -13,7 +13,7 @@ export function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo = location.state?.from ?? '/';
+  const redirectTo = location.state?.from ?? '/dashboard';
 
   const [form, setForm] = useState({ email: '', password: '' });
   const [errors, setErrors] = useState({});
@@ -94,6 +94,15 @@ export function LoginPage() {
           autoComplete="current-password"
           required
         />
+
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200"
+          >
+            Forgot your password?
+          </Link>
+        </div>
 
         <Button type="submit" className="w-full" loading={submitting}>
           Sign in

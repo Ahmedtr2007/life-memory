@@ -11,6 +11,18 @@ const envSchema = z
     CORS_ORIGIN: z.string().default('http://localhost:5173'),
     JWT_SECRET: z.string().min(16).optional(),
     DATABASE_URL: z.string().optional(),
+
+    // Links inside transactional emails point at the web client (LM-227).
+    FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+    MAIL_FROM: z.string().default('LIFE MEMORY <no-reply@life-memory.app>'),
+    // "console" prints emails to the server log; "webhook" POSTs them as JSON.
+    MAIL_TRANSPORT: z.enum(['console', 'webhook']).default('console'),
+    MAIL_WEBHOOK_URL: z.string().url().optional(),
+    // Explicit opt-in for returning one-time links in HTTP responses (local only).
+    DEV_MAIL_LINKS: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
   })
   .superRefine((value, ctx) => {
     if (value.NODE_ENV === 'production' && !value.JWT_SECRET) {
@@ -18,6 +30,24 @@ const envSchema = z
         code: 'custom',
         path: ['JWT_SECRET'],
         message: 'JWT_SECRET is required in production',
+      });
+    }
+
+    if (value.NODE_ENV === 'production' && value.DEV_MAIL_LINKS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['DEV_MAIL_LINKS'],
+        message: 'DEV_MAIL_LINKS must be false in production',
+      });
+    }
+
+    // Without a URL the webhook transport would silently fall back to printing
+    // messages (including reset links) to stdout.
+    if (value.MAIL_TRANSPORT === 'webhook' && !value.MAIL_WEBHOOK_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_WEBHOOK_URL'],
+        message: 'MAIL_WEBHOOK_URL is required when MAIL_TRANSPORT=webhook',
       });
     }
   });

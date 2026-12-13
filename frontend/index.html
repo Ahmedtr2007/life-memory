@@ -3,7 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fc" />
+    <meta
+      name="description"
+      content="LIFE MEMORY — a calm, private place to capture, revisit and understand the moments that make up your life."
+    />
     <title>LIFE MEMORY</title>
+    <script>
+      // Apply the saved theme before first paint to avoid a light flash (LM-237).
+      (function () {
+        try {
+          var stored = localStorage.getItem('life-memory.theme');
+          var dark =
+            stored === 'dark' ||
+            ((!stored || stored === 'system') &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#0a101d' : '#f7f8fc');
+        } catch (error) {
+          /* localStorage can be blocked; fall back to the light theme. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

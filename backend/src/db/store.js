@@ -18,7 +18,13 @@ let cache = null;
 let loading = null;
 let writeQueue = Promise.resolve();
 
-const emptyState = () => ({ users: [], memories: [], categories: [], tags: [] });
+const emptyState = () => ({
+  users: [],
+  memories: [],
+  authTokens: [],
+  categories: [],
+  tags: [],
+});
 
 async function load() {
   if (cache) return cache;
@@ -39,6 +45,7 @@ async function load() {
       cache.memories ??= [];
       cache.categories ??= [];
       cache.tags ??= [];
+      cache.authTokens ??= [];
       return cache;
     })();
   }
@@ -117,9 +124,59 @@ export const db = {
       if (index === -1) return false;
       state.users.splice(index, 1);
       state.memories = state.memories.filter((memory) => memory.userId !== id);
+      state.authTokens = state.authTokens.filter((token) => token.userId !== id);
       state.categories = state.categories.filter((category) => category.userId !== id);
       state.tags = state.tags.filter((tag) => tag.userId !== id);
       return true;
+    });
+  },
+
+  /* One-time tokens for email verification / password reset (LM-227). */
+  createAuthToken(token) {
+    return mutate((state) => {
+      // Drop expired rows opportunistically so the file cannot grow forever.
+      const now = new Date().toISOString();
+      state.authTokens = state.authTokens.filter((item) => item.expiresAt > now);
+      state.authTokens.push(token);
+      return token;
+    });
+  },
+
+  /**
+   * Validate and burn a one-time token in a single serialized write. Reading and
+   * deleting in separate steps would let two concurrent requests present the same
+   * link and both succeed (the second reset would overwrite the first password).
+   * Returns { status: 'ok' | 'invalid' | 'expired', token? }.
+   */
+  consumeAuthToken(tokenHash, type) {
+    return mutate((state) => {
+      const index = state.authTokens.findIndex(
+        (token) => token.tokenHash === tokenHash && token.type === type,
+      );
+      if (index === -1) return { status: 'invalid' };
+
+      const [token] = state.authTokens.splice(index, 1);
+      if (token.expiresAt <= new Date().toISOString()) return { status: 'expired' };
+      return { status: 'ok', token };
+    });
+  },
+
+  findLatestAuthTokenForUser(userId, type) {
+    return read((state) => {
+      const matches = state.authTokens
+        .filter((token) => token.userId === userId && token.type === type)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return matches[0] ?? null;
+    });
+  },
+
+  deleteAuthTokensForUser(userId, type) {
+    return mutate((state) => {
+      const before = state.authTokens.length;
+      state.authTokens = state.authTokens.filter(
+        (token) => token.userId !== userId || (type && token.type !== type),
+      );
+      return before - state.authTokens.length;
     });
   },
 
@@ -318,6 +375,7 @@ export function publicUser(user) {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
+    emailVerified: Boolean(user.emailVerified),
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };

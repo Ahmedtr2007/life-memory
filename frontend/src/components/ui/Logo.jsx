@@ -7,8 +7,8 @@ export function Logo({ compact = false, light = false }) {
         <Heart className="size-5" aria-hidden="true" />
       </span>
       {!compact && (
-        <span className={`text-lg font-bold tracking-tight ${light ? 'text-white' : 'text-slate-900'}`}>
-          LIFE <span className={light ? 'text-brand-300' : 'text-brand-600'}>MEMORY</span>
+        <span className={`text-lg font-bold tracking-tight ${light ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+          LIFE <span className={light ? 'text-brand-300' : 'text-brand-600 dark:text-brand-300'}>MEMORY</span>
         </span>
       )}
     </span>

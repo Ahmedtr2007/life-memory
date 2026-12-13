@@ -48,6 +48,21 @@ chore(LM-213): configure Tailwind and Axios
 4. At least one review approval from the maintainer is required before merging.
 5. The maintainer squash-merges into `main`, then the branch is deleted.
 
+### Batch pull requests
+
+One PR should normally cover one Jira work item. A **batch PR** is an exception for
+tightly coupled tickets that cannot be reviewed safely in isolation:
+
+- Keep the tickets related (same epic) and list every key in the PR title, e.g.
+  `[LM-227, LM-233, LM-234] Add recovery screens and app shell`.
+- Map each change to its ticket in the PR description, and call out tickets that
+  ship inside another ticket's commit (for example responsive styles delivered with
+  a navigation shell).
+- Link and close **every** listed ticket from the squash-merge commit.
+- Never use a batch PR to bundle unrelated work — that still needs its own PR.
+
+`PR #4` is the reference example: five tickets, one reviewed and verified batch.
+
 ## Rules
 
 - Never commit `.env`, credentials, API keys or generated `node_modules`.
