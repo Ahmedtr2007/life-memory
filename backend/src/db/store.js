@@ -187,8 +187,14 @@ export const db = {
     });
   },
 
-  findMemoryById(id) {
-    return read((state) => state.memories.find((memory) => memory.id === id) ?? null);
+  /** Ownership-aware read: a foreign or missing id is simply not found (LM-232). */
+  findMemoryForUser(id, userId) {
+    return read(
+      (state) =>
+        state.memories.find(
+          (memory) => memory.id === id && memory.userId === userId,
+        ) ?? null,
+    );
   },
 
   updateMemory(id, userId, patch) {
