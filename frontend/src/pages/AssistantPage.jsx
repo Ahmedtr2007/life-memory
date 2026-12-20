@@ -233,7 +233,7 @@ export function AssistantPage() {
 
                       {!mine && noMatch ? (
                         <p className="px-1 text-xs text-amber-700 dark:text-amber-300" role="status">
-                          No matching memories were found. The answer is based only on what you have saved.
+                          No matching memories were found. Answers never go beyond your saved memories.
                         </p>
                       ) : null}
 
