@@ -8,6 +8,12 @@ import { HttpError } from '../lib/http-error.js';
  * Every read is scoped by `user.id`; writes check ownership inside the
  * serialized store write. Missing and foreign conversations both return 404 so
  * the API never confirms that another account's session exists.
+ *
+ * When retrieval is implemented, every memory sent to a provider must pass
+ * through services/ai-privacy.service.js (LM-280): buildAiContext() keeps only
+ * the requesting owner's rows and minimizes fields, and training datasets must
+ * use selectMemoriesForAi(..., { purpose: AI_PURPOSES.TRAINING }) so explicit
+ * consent is enforced. Never query memories directly from an AI handler.
  */
 
 export async function listConversations(user) {
