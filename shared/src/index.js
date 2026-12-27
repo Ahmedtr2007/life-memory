@@ -7,3 +7,4 @@ export * from './schemas/auth.js';
 export * from './schemas/conversation.js';
 export * from './schemas/memory.js';
 export * from './schemas/privacy.js';
+export * from './schemas/search.js';

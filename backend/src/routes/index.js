@@ -7,6 +7,7 @@ import favoritesRoutes from './favorites.routes.js';
 import mediaRoutes from './media.routes.js';
 import memoryRoutes from './memory.routes.js';
 import privacyRoutes from './privacy.routes.js';
+import searchRoutes from './search.routes.js';
 import tagsRoutes from './tags.routes.js';
 
 const router = Router();
@@ -18,6 +19,7 @@ router.use('/memories', mediaRoutes);
 router.use('/categories', categoriesRoutes);
 router.use('/tags', tagsRoutes);
 router.use('/favorites', favoritesRoutes);
+router.use('/search', searchRoutes);
 router.use('/privacy', privacyRoutes);
 router.use('/conversations', conversationsRoutes);
 

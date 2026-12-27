@@ -153,6 +153,7 @@ See [docs/refresh-token-rotation.md](./docs/refresh-token-rotation.md).
 | GET | `/api/memories/:id` | ✅ | Read one memory (owner only) (LM-241) |
 | PATCH | `/api/memories/:id` | ✅ | Partially update a memory (LM-241) |
 | DELETE | `/api/memories/:id` | ✅ | Delete a memory (LM-241) |
+| GET | `/api/search` | ✅ | Search memories with filters, sorting and pagination (LM-258/259) |
 
 ### Scaffolded resources (LM-222)
 
@@ -222,6 +223,32 @@ keywords (ISO dates, `in July 2024`, `last week`, `last summer`, etc.). Dates bo
 inferred labels never hide memories, and the structured `intent` is returned with the assistant
 reply. Parsing is deterministic, offline and matches only the asking user's own categories/tags.
 
+## Search (LM-258/259)
+
+`GET /api/search` searches the signed-in user's own memories and powers the `/explore` screen.
+Query params (validated by `searchQuerySchema` in `@life-memory/shared`):
+
+| Param | Default | Notes |
+| --- | --- | --- |
+| `q` | `''` | Trimmed, max 2000 chars. Empty means browse without ranking. |
+| `categoryId` | — | UUID of an owned category; foreign/missing filters return no results |
+| `tagIds` | `[]` | Comma-separated UUIDs (max 20); memories must carry all listed tags |
+| `dateFrom`, `dateTo` | — | Inclusive `YYYY-MM-DD` on each memory's UTC day; null dates excluded when set |
+| `sort` | `relevance` | `relevance` (`newest` when `q` is empty), `newest`, `oldest`, `title` |
+| `page`, `limit` | `1`, `10` | `limit` max 50 |
+| `mode` | `AI_RETRIEVAL_MODE` | Optional `lexical` or `semantic` |
+
+Response: `{ results, total, page, limit, query, mode, sort }`. Each result keeps the `/api/memories`
+fields plus `score` (0..1 rounded to 2 decimals, or `null` on browse) and `source`
+(`'lexical'`, `'semantic'` or `null`). Lexical mode reuses `scoreLexical`; semantic mode embeds only
+the question text and queries `memory_embeddings` through pgvector scoped by `user_id`, intersecting
+candidates with the owner's filtered memories. Semantic search fails closed with
+`503 AI_RETRIEVAL_UNAVAILABLE` when no database/retriever is configured or only the offline
+`local-extractive` provider is available; no memory rows are sent to the AI provider. See
+[docs/search.md](./docs/search.md).
+
+`npm test -w @life-memory/frontend` covers the frontend query-param helper.
+
 ## Security tests (LM-282)
 
 ```bash
@@ -258,7 +285,8 @@ required together); the API POSTs `{ from, to, subject, text, html }` as JSON to
 | `/reset-password?token=…` | Public | Choose a new password |
 | `/verify-email?token=…` | Public | Confirm an email address |
 | `/dashboard` | ✅ | Dashboard |
-| `/memories`, `/timeline`, `/explore`, `/statistics` | ✅ | Navigation placeholders for later sprints |
+| `/memories`, `/timeline`, `/statistics` | ✅ | Navigation placeholders for later sprints |
+| `/explore` | ✅ | Search, filter and sort your memories (LM-258/259) |
 | `/assistant` | ✅ | Chat interface over the LM-260 conversations API, answered from the user's memories (LM-264/265) |
 | `/settings` | ✅ | Profile, appearance preferences, password and account deletion |
 

@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, Compass, NotebookPen } from 'lucide-react';
+import { BarChart3, CalendarDays, NotebookPen } from 'lucide-react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
@@ -6,6 +6,7 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { AssistantPage } from './pages/AssistantPage.jsx';
 import { ComingSoonPage } from './pages/ComingSoonPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
+import { ExplorePage } from './pages/ExplorePage.jsx';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.jsx';
 import { LandingPage } from './pages/LandingPage.jsx';
 import { LoginPage } from './pages/LoginPage.jsx';
@@ -67,21 +68,7 @@ export default function App() {
               }
             />
             <Route path="assistant" element={<AssistantPage />} />
-            <Route
-              path="explore"
-              element={
-                <ComingSoonPage
-                  title="Explore My Past"
-                  description="Search and filter your memories to rediscover forgotten chapters."
-                  Icon={Compass}
-                  items={[
-                    'Keyword search across titles and descriptions',
-                    'Date, category, tag and media-type filters',
-                    'Results you can sort by relevance, date or place',
-                  ]}
-                />
-              }
-            />
+            <Route path="explore" element={<ExplorePage />} />
             <Route
               path="statistics"
               element={
