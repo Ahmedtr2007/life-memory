@@ -155,6 +155,10 @@ See [docs/refresh-token-rotation.md](./docs/refresh-token-rotation.md).
 | DELETE | `/api/memories/:id` | ✅ | Delete a memory (LM-241) |
 | GET | `/api/search` | ✅ | Search memories with filters, sorting and pagination (LM-258/259) |
 | GET | `/api/statistics` | ✅ | Account-scoped dashboard/statistics aggregates (LM-271) — see [docs/statistics.md](./docs/statistics.md) |
+| GET / POST | `/api/categories` | ✅ | List / create personal categories (LM-248) |
+| PATCH / DELETE | `/api/categories/:id` | ✅ | Rename/recolor or delete a category (LM-248) |
+| GET / POST | `/api/tags` | ✅ | List / create personal tags (LM-249) |
+| PATCH / DELETE | `/api/tags/:id` | ✅ | Rename or delete a tag (LM-249) |
 
 ### Scaffolded resources (LM-222)
 
@@ -167,10 +171,6 @@ fully working; the rest return `501 Not Implemented` with the ticket that will f
 | GET | `/api/favorites` | List the user's favorite memories (LM-246) |
 | PUT | `/api/favorites/:memoryId` | Mark a memory as favorite (LM-246) |
 | DELETE | `/api/favorites/:memoryId` | Remove the favorite mark (LM-246) |
-| GET / POST | `/api/categories` | List / create categories (LM-248) |
-| PATCH / DELETE | `/api/categories/:id` | Rename/recolor or delete a category (LM-248) |
-| GET / POST | `/api/tags` | List / create tags (LM-249) |
-| PATCH / DELETE | `/api/tags/:id` | Rename or delete a tag (LM-249) |
 | GET / POST | `/api/memories/:id/media` | List / upload media — 501 until LM-245 |
 | DELETE | `/api/memories/:id/media/:mediaId` | Delete media — 501 until LM-245 |
 | GET / POST | `/api/conversations` | List / create AI conversations (LM-260) |
@@ -184,6 +184,11 @@ it and returns a grounded assistant reply from the user's own memories (LM-264/2
 Categories and tags are per-user and unique by name (case-insensitive): a duplicate returns `409`.
 Deleting a category clears it from the user's memories; deleting a tag strips it from their tag
 lists. Both lookups return `404` for another user's resource.
+
+The **Categories & tags** screen (`/organization`, linked from Settings and My Memories) lets users
+create, rename/recolor and delete their own categories and tags, and assign one category plus any
+number of tags to each memory via `PATCH /api/memories/:id` (LM-248 / LM-249). The same lists also
+drive the category and tag filters on Explore My Past.
 
 Until Epic 02 adds PostgreSQL + pgvector, data is persisted in `backend/data/db.json`
 (gitignored). Point `STORE_FILE` at another path if needed; services already talk to an async
