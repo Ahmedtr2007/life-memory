@@ -7,7 +7,7 @@ import { Card } from '../components/ui/Card.jsx';
  * (My Memories, Timeline, AI Assistant, Explore, Statistics). Keeping real
  * routes here means the navigation shell (LM-234) never points at a 404.
  */
-export function ComingSoonPage({ title, description, Icon = Sparkles, items = [] }) {
+export function ComingSoonPage({ title, description, Icon = Sparkles, items = [], actions = [] }) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
@@ -40,13 +40,25 @@ export function ComingSoonPage({ title, description, Icon = Sparkles, items = []
           ))}
         </ul>
 
-        <Link
-          to="/dashboard"
-          className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
-        >
-          Back to your dashboard
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
+        <div className="mt-6 flex flex-wrap items-center gap-5">
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
+          >
+            Back to your dashboard
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+          {actions.map(({ to, label }) => (
+            <Link
+              key={to}
+              to={to}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
+            >
+              {label}
+              <ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
       </Card>
     </div>
   );
