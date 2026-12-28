@@ -14,6 +14,7 @@ import { Card } from '../components/ui/Card.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { api, apiErrorMessage } from '../lib/api.js';
 import {
+  categoryPayload,
   categoryUsageCounts,
   fetchAllPages,
   memoryCategoryAssignment,
@@ -25,6 +26,51 @@ const labelClass = 'mb-1.5 block text-sm font-medium text-slate-700 dark:text-sl
 const selectClass =
   'h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/15 dark:bg-surface-50 dark:text-slate-100 dark:focus:border-brand-400 dark:focus:ring-brand-500/30';
 const byName = (a, b) => a.name.localeCompare(b.name);
+const DEFAULT_COLOR = '#3b82f6';
+
+/** Color field for category create/edit; empty state is shown explicitly as "No color". */
+function CategoryColorField({ id, color, onChange }) {
+  return (
+    <div>
+      <span className={labelClass}>Color</span>
+      {color ? (
+        <div className="flex h-11 items-center gap-1.5">
+          <input
+            id={id}
+            type="color"
+            value={color}
+            onChange={(event) => onChange(event.target.value)}
+            aria-label="Category color"
+            className="h-11 w-12 cursor-pointer rounded-xl border border-slate-300 bg-white p-1 dark:border-white/15 dark:bg-surface-50"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onChange('')}
+            aria-label="Clear category color"
+            title="Clear color"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+        </div>
+      ) : (
+        <div className="flex h-11 items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <span
+              className="size-3 rounded-full bg-slate-400 ring-1 ring-slate-300 dark:ring-white/20"
+              aria-hidden="true"
+            />
+            No color
+          </span>
+          <Button type="button" variant="secondary" size="sm" onClick={() => onChange(DEFAULT_COLOR)}>
+            Add color
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Manage personal categories (LM-248) and assign one category to each memory.
@@ -38,6 +84,7 @@ export function CategoriesPage() {
   const [loadError, setLoadError] = useState('');
   const [feedback, setFeedback] = useState(null);
   const [busy, setBusy] = useState('');
+  const [savingMemories, setSavingMemories] = useState({});
   const [retryKey, setRetryKey] = useState(0);
 
   const [categoryName, setCategoryName] = useState('');
@@ -81,6 +128,7 @@ export function CategoriesPage() {
 
   async function handleCreateCategory(event) {
     event.preventDefault();
+    if (busy) return;
     clearFeedback();
     const validation = validateCategoryName(categoryName, categories);
     if (validation.status !== 'valid') {
@@ -96,10 +144,7 @@ export function CategoriesPage() {
     setCategoryError('');
     setBusy('create-category');
     try {
-      const { data } = await api.post('/api/categories', {
-        name: validation.value,
-        ...(color.value ? { color: color.value } : {}),
-      });
+      const { data } = await api.post('/api/categories', categoryPayload(validation.value, color.value));
       setCategories((current) => [...current, data.category].sort(byName));
       setCategoryName('');
       setCategoryColor('');
@@ -113,44 +158,48 @@ export function CategoriesPage() {
 
   async function handleSaveCategory(event) {
     event.preventDefault();
-    if (!editingCategory) return;
+    if (busy || !editingCategory) return;
+    const id = editingCategory.id;
     clearFeedback();
-    const validation = validateCategoryName(editingCategory.name, categories, {
-      ignoreId: editingCategory.id,
-    });
+    const validation = validateCategoryName(editingCategory.name, categories, { ignoreId: id });
     if (validation.status !== 'valid') {
-      setEditingCategory((current) => ({ ...current, error: validation.error }));
+      setEditingCategory((current) =>
+        current && current.id === id ? { ...current, error: validation.error } : current,
+      );
       return;
     }
     const color = validateCategoryColor(editingCategory.color);
     if (color.status !== 'valid') {
-      setEditingCategory((current) => ({ ...current, error: color.error }));
+      setEditingCategory((current) =>
+        current && current.id === id ? { ...current, error: color.error } : current,
+      );
       return;
     }
 
-    const id = editingCategory.id;
     setBusy(`edit-category-${id}`);
     try {
-      const { data } = await api.patch(`/api/categories/${id}`, {
-        name: validation.value,
-        ...(color.value ? { color: color.value } : {}),
-      });
+      const { data } = await api.patch(
+        `/api/categories/${id}`,
+        categoryPayload(validation.value, color.value, { update: true }),
+      );
       setCategories((current) =>
         current.map((item) => (item.id === id ? data.category : item)).sort(byName),
       );
-      setEditingCategory(null);
+      setEditingCategory((current) => (current && current.id === id ? null : current));
       setFeedback({ tone: 'success', message: `Category “${data.category.name}” updated.` });
     } catch (error) {
-      setEditingCategory((current) => ({
-        ...current,
-        error: apiErrorMessage(error, 'Could not update the category.'),
-      }));
+      setEditingCategory((current) =>
+        current && current.id === id
+          ? { ...current, error: apiErrorMessage(error, 'Could not update the category.') }
+          : current,
+      );
     } finally {
       setBusy('');
     }
   }
 
   async function handleDeleteCategory(category) {
+    if (busy) return;
     clearFeedback();
     if (confirmDelete !== category.id) {
       setConfirmDelete(category.id);
@@ -186,10 +235,11 @@ export function CategoriesPage() {
   }
 
   async function handleSaveMemory(memory) {
+    if (savingMemories[memory.id]) return;
     const draft = drafts[memory.id] ?? '';
     clearFeedback();
     setMemoryStatus((current) => ({ ...current, [memory.id]: undefined }));
-    setBusy(`memory-${memory.id}`);
+    setSavingMemories((current) => ({ ...current, [memory.id]: true }));
     try {
       const { data } = await api.patch(`/api/memories/${memory.id}`, {
         categoryId: draft || null,
@@ -203,7 +253,10 @@ export function CategoriesPage() {
         [memory.id]: { tone: 'error', message: apiErrorMessage(error, 'Could not save this memory.') },
       }));
     } finally {
-      setBusy('');
+      setSavingMemories((current) => {
+        const { [memory.id]: _saved, ...rest } = current;
+        return rest;
+      });
     }
   }
 
@@ -252,7 +305,7 @@ export function CategoriesPage() {
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Your categories</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  One category per memory, with an optional colour.
+                  One category per memory, with an optional color.
                 </p>
               </div>
             </div>
@@ -272,31 +325,11 @@ export function CategoriesPage() {
                   maxLength={80}
                 />
                 <div className="flex items-end gap-2">
-                  <div>
-                    <label htmlFor="new-category-color" className={labelClass}>
-                      Color
-                    </label>
-                    <input
-                      id="new-category-color"
-                      type="color"
-                      value={categoryColor || '#3b82f6'}
-                      onChange={(event) => setCategoryColor(event.target.value)}
-                      aria-label="Category color (optional)"
-                      className="h-11 w-12 cursor-pointer rounded-xl border border-slate-300 bg-white p-1 dark:border-white/15 dark:bg-surface-50"
-                    />
-                  </div>
-                  {categoryColor ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setCategoryColor('')}
-                      aria-label="Clear category color"
-                      title="Clear color"
-                    >
-                      <X className="size-4" aria-hidden="true" />
-                    </Button>
-                  ) : null}
+                  <CategoryColorField
+                    id="new-category-color"
+                    color={categoryColor}
+                    onChange={setCategoryColor}
+                  />
                   <Button type="submit" loading={busy === 'create-category'}>
                     <Plus className="size-4" aria-hidden="true" />
                     Add
@@ -336,24 +369,17 @@ export function CategoriesPage() {
                               className="min-w-40 flex-1"
                               maxLength={80}
                             />
-                            <div>
-                              <label htmlFor={`edit-color-${category.id}`} className={labelClass}>
-                                Color
-                              </label>
-                              <input
-                                id={`edit-color-${category.id}`}
-                                type="color"
-                                value={editingCategory.color || '#3b82f6'}
-                                onChange={(event) =>
-                                  setEditingCategory((current) => ({
-                                    ...current,
-                                    color: event.target.value,
-                                  }))
-                                }
-                                aria-label={`Color for ${category.name}`}
-                                className="h-11 w-12 cursor-pointer rounded-xl border border-slate-300 bg-white p-1 dark:border-white/15 dark:bg-surface-50"
-                              />
-                            </div>
+                            <CategoryColorField
+                              id={`edit-color-${category.id}`}
+                              color={editingCategory.color}
+                              onChange={(color) =>
+                                setEditingCategory((current) =>
+                                  current && current.id === category.id
+                                    ? { ...current, color }
+                                    : current,
+                                )
+                              }
+                            />
                             <Button
                               type="submit"
                               size="sm"
@@ -366,6 +392,7 @@ export function CategoriesPage() {
                               type="button"
                               variant="ghost"
                               size="sm"
+                              disabled={Boolean(busy)}
                               onClick={() => setEditingCategory(null)}
                             >
                               Cancel
@@ -504,7 +531,7 @@ export function CategoriesPage() {
                               type="button"
                               size="sm"
                               disabled={!dirty}
-                              loading={busy === `memory-${memory.id}`}
+                              loading={Boolean(savingMemories[memory.id])}
                               onClick={() => handleSaveMemory(memory)}
                             >
                               Save

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  categoryPayload,
   categoryUsageCounts,
   fetchAllPages,
   memoryCategoryAssignment,
@@ -45,6 +46,20 @@ test('categoryUsageCounts counts categories and uncategorized memories', () => {
   assert.deepEqual(counts.forCategories, [2, 0]);
 });
 
+test('categoryPayload omits unset color on create and sends null on update', () => {
+  assert.deepEqual(categoryPayload('Travel', ''), { name: 'Travel' });
+  assert.deepEqual(categoryPayload('Travel', undefined), { name: 'Travel' });
+  assert.deepEqual(categoryPayload('Travel', ' #3b82f6 '), { name: 'Travel', color: '#3b82f6' });
+  assert.deepEqual(categoryPayload('Travel', '#3b82f6', { update: true }), {
+    name: 'Travel',
+    color: '#3b82f6',
+  });
+  assert.deepEqual(categoryPayload('Travel', '', { update: true }), {
+    name: 'Travel',
+    color: null,
+  });
+});
+
 test('pageCount and fetchAllPages read beyond the first 100 items', async () => {
   assert.equal(pageCount(0), 1);
   assert.equal(pageCount(100), 1);
@@ -65,4 +80,49 @@ test('pageCount and fetchAllPages read beyond the first 100 items', async () => 
     { path: '/api/categories', page: 1, limit: 100 },
     { path: '/api/categories', page: 2, limit: 100 },
   ]);
+});
+
+test('fetchAllPages collects a third partial page up to total 250', async () => {
+  const calls = [];
+  const get = async (path, config) => {
+    calls.push({ path, ...config.params });
+    const page = config.params.page;
+    const start = (page - 1) * 100;
+    const length = Math.min(100, 250 - start);
+    const items = Array.from({ length }, (_, i) => ({ id: `c${start + i}` }));
+    return { data: { categories: items, total: 250 } };
+  };
+
+  const categories = await fetchAllPages(get, '/api/categories', 'categories');
+  assert.equal(categories.length, 250);
+  assert.equal(categories[0].id, 'c0');
+  assert.equal(categories.at(-1).id, 'c249');
+  assert.deepEqual(calls, [
+    { path: '/api/categories', page: 1, limit: 100 },
+    { path: '/api/categories', page: 2, limit: 100 },
+    { path: '/api/categories', page: 3, limit: 100 },
+  ]);
+});
+
+test('fetchAllPages reads the key it is given, including memories', async () => {
+  const get = async () => ({
+    data: {
+      memories: [{ id: 'm1' }, { id: 'm2' }],
+      categories: [{ id: 'ignored' }],
+      total: 2,
+    },
+  });
+  const memories = await fetchAllPages(get, '/api/memories', 'memories');
+  assert.deepEqual(memories, [{ id: 'm1' }, { id: 'm2' }]);
+});
+
+test('fetchAllPages handles an empty total without extra page calls', async () => {
+  const calls = [];
+  const get = async (path, config) => {
+    calls.push({ path, ...config.params });
+    return { data: { categories: [], total: 0 } };
+  };
+  const categories = await fetchAllPages(get, '/api/categories', 'categories');
+  assert.deepEqual(categories, []);
+  assert.deepEqual(calls, [{ path: '/api/categories', page: 1, limit: 100 }]);
 });

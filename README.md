@@ -172,7 +172,7 @@ fully working; the rest return `501 Not Implemented` with the ticket that will f
 | PUT | `/api/favorites/:memoryId` | Mark a memory as favorite (LM-246) |
 | DELETE | `/api/favorites/:memoryId` | Remove the favorite mark (LM-246) |
 | GET / POST | `/api/categories` | List / create categories (LM-248) |
-| PATCH / DELETE | `/api/categories/:id` | Rename/recolor or delete a category (LM-248) |
+| PATCH / DELETE | `/api/categories/:id` | Rename/recolor (or clear the color with `color: null`) or delete a category (LM-248) |
 | GET / POST | `/api/tags` | List / create tags (LM-249) |
 | PATCH / DELETE | `/api/tags/:id` | Rename or delete a tag (LM-249) |
 | GET / POST | `/api/conversations` | List / create AI conversations (LM-260) |

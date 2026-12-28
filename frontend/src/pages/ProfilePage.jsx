@@ -1,14 +1,15 @@
 import {
-  Monitor,
-  Moon,
-  Sun,
-  UserRound,
   AlertTriangle,
+  ArrowRight,
   FolderPlus,
   KeyRound,
   Mail,
+  Monitor,
+  Moon,
   ShieldCheck,
+  Sun,
   Trash2,
+  UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -317,9 +318,10 @@ export function ProfilePage() {
         </p>
         <Link
           to="/categories"
-          className="mt-4 inline-flex text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
         >
-          Manage categories →
+          Manage categories
+          <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </Card>
 

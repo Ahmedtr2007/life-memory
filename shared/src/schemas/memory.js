@@ -46,19 +46,25 @@ export const paginationSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-/** POST /api/categories and PATCH /api/categories/:id */
+const categoryColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex value like #3b82f6');
+
+/** POST /api/categories */
 export const namedResourceSchema = z
   .object({
     name: namedText,
-    color: z
-      .string()
-      .regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a hex value like #3b82f6')
-      .optional(),
+    color: categoryColor.optional(),
   })
   .strict();
 
-export const updateNamedResourceSchema = namedResourceSchema
-  .partial()
+/** PATCH /api/categories/:id; `color: null` clears the category's color. */
+export const updateNamedResourceSchema = z
+  .object({
+    name: namedText.optional(),
+    color: categoryColor.nullable().optional(),
+  })
+  .strict()
   .refine((value) => Object.keys(value).length > 0, {
     path: ['body'],
     message: 'Provide at least one field to update',

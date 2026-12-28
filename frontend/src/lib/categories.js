@@ -36,6 +36,17 @@ export function validateCategoryColor(color) {
   return { status: 'valid', value: trimmed };
 }
 
+/**
+ * Request body for creating or updating a category. Create omits an unset
+ * color (the create schema rejects null); update sends null so clearing a
+ * saved color is persisted.
+ */
+export function categoryPayload(name, color, { update = false } = {}) {
+  const value = (color ?? '').trim();
+  if (update) return { name, color: value || null };
+  return value ? { name, color: value } : { name };
+}
+
 /** Normalize a stored memory into the editable category assignment. */
 export function memoryCategoryAssignment(memory) {
   return memory?.categoryId ?? '';
