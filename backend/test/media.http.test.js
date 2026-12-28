@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { access, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readdir, readFile, rm, unlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -22,6 +22,7 @@ delete process.env.OPENAI_API_KEY;
 process.env.DATABASE_URL = '';
 
 const { db } = await import('../src/db/store.js');
+const { downloadMedia } = await import('../src/controllers/media.controller.js');
 const { signAccessToken } = await import('../src/lib/tokens.js');
 const { MAX_MEDIA_BYTES } = await import('../src/lib/file-validation.js');
 const { default: app } = await import('../src/app.js');
@@ -95,6 +96,15 @@ async function uploadMedia(
   return { status: res.status, body };
 }
 
+function download(token, memoryId, mediaId, headers = {}) {
+  return fetch(`${base}/memories/${memoryId}/media/${mediaId}/file`, {
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+  });
+}
+
 /** Relative paths of files currently stored under the private media root. */
 async function storedFiles(prefix = '') {
   let entries;
@@ -133,8 +143,8 @@ test('owner can upload, list and delete validated private media', async () => {
   assert.equal(media.mimeType, 'image/png');
   assert.equal(media.sizeBytes, PNG.length);
   assert.ok(!Number.isNaN(Date.parse(media.createdAt)));
-  // No read route or internal location leaks in LM-245 responses.
-  assert.equal(media.url, undefined);
+  // The file URL is the authenticated API route, not a public path.
+  assert.equal(media.url, `/api/memories/${memory.id}/media/${media.id}/file`);
   assert.equal(media.storagePath, undefined);
   assert.equal(media.userId, undefined);
   assert.ok(!JSON.stringify(uploaded.body).includes(mediaRoot));
@@ -192,7 +202,7 @@ test('accented UTF-8 upload filenames are preserved verbatim', async () => {
   }
 });
 
-test('image, video and audio uploads are accepted with their verified type', async () => {
+test('image, video and audio uploads are accepted and served with their verified type', async () => {
   const user = await makeUser('kinds');
   const token = signAccessToken(user);
   const memory = await createMemory(token, 'Mixed media');
@@ -209,6 +219,12 @@ test('image, video and audio uploads are accepted with their verified type', asy
     assert.equal(uploaded.body.media.fileName, filename);
     assert.equal(uploaded.body.media.mimeType, type);
     assert.equal(uploaded.body.media.sizeBytes, buffer.length);
+
+    const file = await download(token, memory.id, uploaded.body.media.id);
+    assert.equal(file.status, 200);
+    assert.equal(file.headers.get('content-type'), type);
+    assert.equal(Number(file.headers.get('content-length')), buffer.length);
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), buffer);
   }
 
   const files = await storedFiles(`${user.id}/${memory.id}/`);
@@ -223,6 +239,115 @@ test('image, video and audio uploads are accepted with their verified type', asy
     list.body.media.map((item) => item.fileName),
     cases.map((item) => item.filename),
   );
+});
+
+test('owner can stream private media with safe headers and byte ranges', async () => {
+  const alice = await makeUser('streamer');
+  const token = signAccessToken(alice);
+  const memory = await createMemory(token, 'Streaming');
+  const uploaded = await uploadMedia(token, memory.id, { filename: 'Trip photo.png' });
+  assert.equal(uploaded.status, 201);
+  const media = uploaded.body.media;
+
+  const file = await download(token, memory.id, media.id);
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get('content-type'), 'image/png');
+  assert.equal(file.headers.get('cache-control'), 'private, no-store');
+  assert.equal(file.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(
+    file.headers.get('content-disposition'),
+    `inline; filename="Trip photo.png"; filename*=UTF-8''Trip%20photo.png`,
+  );
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), PNG);
+
+  // Byte ranges let audio/video elements stream without loading everything.
+  const partial = await download(token, memory.id, media.id, { Range: 'bytes=0-3' });
+  assert.equal(partial.status, 206);
+  assert.equal(partial.headers.get('content-range'), `bytes 0-3/${PNG.length}`);
+  assert.deepEqual(Buffer.from(await partial.arrayBuffer()), PNG.subarray(0, 4));
+
+  // Suffix range: the last 4 bytes.
+  const suffix = await download(token, memory.id, media.id, { Range: 'bytes=-4' });
+  assert.equal(suffix.status, 206);
+  assert.equal(
+    suffix.headers.get('content-range'),
+    `bytes ${PNG.length - 4}-${PNG.length - 1}/${PNG.length}`,
+  );
+  assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), PNG.subarray(-4));
+
+  // Unsatisfiable range: 416 keeps the API JSON error shape.
+  const unsatisfiable = await download(token, memory.id, media.id, {
+    Range: `bytes=${PNG.length}-`,
+  });
+  assert.equal(unsatisfiable.status, 416);
+  assert.equal(unsatisfiable.headers.get('content-range'), `bytes */${PNG.length}`);
+  assert.match(unsatisfiable.headers.get('content-type'), /^application\/json/);
+  assert.deepEqual(await unsatisfiable.json(), { error: 'Range Not Satisfiable' });
+
+  const deleted = await request(`/memories/${memory.id}/media/${media.id}`, {
+    method: 'DELETE',
+    token,
+  });
+  assert.equal(deleted.status, 204);
+
+  const gone = await download(token, memory.id, media.id);
+  assert.equal(gone.status, 404);
+  assert.deepEqual(await gone.json(), { error: 'Media not found' });
+});
+
+test('RFC 5987 filename* encodes apostrophe, parentheses and exclamation mark', async () => {
+  const user = await makeUser('rfc5987');
+  const token = signAccessToken(user);
+  const memory = await createMemory(token, 'Filename encoding');
+  const uploaded = await uploadMedia(token, memory.id, { filename: "l'ete (final)!.png" });
+  assert.equal(uploaded.status, 201);
+
+  const file = await download(token, memory.id, uploaded.body.media.id);
+  assert.equal(file.status, 200);
+  assert.equal(
+    file.headers.get('content-disposition'),
+    // `!` is a valid RFC 5987 attr-char, so only ' ( ) are percent-encoded.
+    `inline; filename="l'ete (final)!.png"; filename*=UTF-8''l%27ete%20%28final%29!.png`,
+  );
+  await file.arrayBuffer();
+});
+
+test('a file removed between lookup and sendFile resolves to 404, not 500', async () => {
+  const user = await makeUser('vanished');
+  const token = signAccessToken(user);
+  const memory = await createMemory(token, 'Vanished');
+  const media = (await uploadMedia(token, memory.id)).body.media;
+
+  // Invoke the controller with a response stub whose sendFile simulates the
+  // file disappearing after locateMediaFile() stat'ed it.
+  let passedNext;
+  const headers = new Map();
+  const responded = new Promise((resolve) => {
+    const res = {
+      headersSent: false,
+      setHeader: (name, value) => headers.set(name.toLowerCase(), value),
+      removeHeader: (name) => headers.delete(name.toLowerCase()),
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(body) {
+        resolve({ status: this.statusCode, body });
+        return this;
+      },
+      sendFile(_path, callback) {
+        callback(Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' }));
+      },
+    };
+    downloadMedia({ user, params: { memoryId: memory.id, mediaId: media.id } }, res, (error) => {
+      passedNext = error;
+    });
+  });
+  const result = await responded;
+  assert.equal(result.status, 404);
+  assert.deepEqual(result.body, { error: 'Media not found' });
+  assert.equal(headers.get('content-type'), undefined);
+  assert.equal(passedNext, undefined);
 });
 
 test('invalid uploads are rejected before anything is written to storage', async () => {
@@ -377,6 +502,33 @@ test('media is owner-scoped: another account cannot list, upload or delete it', 
   assert.equal(reverseUpload.status, 404);
 });
 
+test('private file route is owner-scoped across accounts and memories', async () => {
+  const alice = await makeUser('alice-file');
+  const bob = await makeUser('bob-file');
+  const aliceToken = signAccessToken(alice);
+  const bobToken = signAccessToken(bob);
+  const aliceMemory = await createMemory(aliceToken, 'Alice file');
+  const bobMemory = await createMemory(bobToken, 'Bob file');
+  const media = (await uploadMedia(aliceToken, aliceMemory.id)).body.media;
+
+  // Bob cannot read Alice's media using either memory id.
+  for (const memoryId of [aliceMemory.id, bobMemory.id]) {
+    const foreign = await download(bobToken, memoryId, media.id);
+    assert.equal(foreign.status, 404);
+    assert.deepEqual(await foreign.json(), { error: 'Media not found' });
+  }
+
+  // Alice cannot read her media under Bob's memory id, but can under her own.
+  const wrongMemory = await download(aliceToken, bobMemory.id, media.id);
+  assert.equal(wrongMemory.status, 404);
+  assert.deepEqual(await wrongMemory.json(), { error: 'Media not found' });
+
+  const own = await download(aliceToken, aliceMemory.id, media.id);
+  assert.equal(own.status, 200);
+  assert.deepEqual(Buffer.from(await own.arrayBuffer()), PNG);
+  assert.equal((await storedFiles(`${alice.id}/`)).length, 1);
+});
+
 test('media is scoped to its memory and cascades when memories are deleted', async () => {
   const user = await makeUser('cascade');
   const token = signAccessToken(user);
@@ -384,13 +536,17 @@ test('media is scoped to its memory and cascades when memories are deleted', asy
   const second = await createMemory(token, 'Second');
 
   const firstPng = (await uploadMedia(token, first.id)).body.media;
-  await uploadMedia(token, first.id, { buffer: JPEG, filename: 'b.jpg', type: 'image/jpeg' });
+  const firstJpg = (
+    await uploadMedia(token, first.id, { buffer: JPEG, filename: 'b.jpg', type: 'image/jpeg' })
+  ).body.media;
   const secondPng = (await uploadMedia(token, second.id)).body.media;
 
   assert.equal((await storedFiles(`${user.id}/${first.id}/`)).length, 2);
   assert.equal((await storedFiles(`${user.id}/${second.id}/`)).length, 1);
 
   // A media id is only valid under the memory it belongs to.
+  const wrongMemoryFile = await download(token, second.id, firstPng.id);
+  assert.equal(wrongMemoryFile.status, 404);
   const wrongMemoryDelete = await request(`/memories/${second.id}/media/${firstPng.id}`, {
     method: 'DELETE',
     token,
@@ -409,6 +565,7 @@ test('media is scoped to its memory and cascades when memories are deleted', asy
   assert.equal((await storedFiles(`${user.id}/${second.id}/`)).length, 1);
   await assert.rejects(access(join(mediaRoot, user.id, first.id)));
   assert.equal((await request(`/memories/${first.id}/media`, { token })).status, 404);
+  assert.equal((await download(token, first.id, firstJpg.id)).status, 404);
   assert.deepEqual(
     (await request(`/memories/${second.id}/media`, { token })).body.media.map((item) => item.id),
     [secondPng.id],
@@ -439,6 +596,28 @@ test('deleting an account removes its private media files and rows', async () =>
   assert.equal(await db.countMediaByUser(user.id), 0);
   assert.deepEqual(await storedFiles(`${user.id}/`), []);
   await assert.rejects(access(join(mediaRoot, user.id)));
+});
+
+test('a media row whose file is missing reports 404 and can still be deleted', async () => {
+  const user = await makeUser('missing-file');
+  const token = signAccessToken(user);
+  const memory = await createMemory(token, 'Missing file');
+  const media = (await uploadMedia(token, memory.id)).body.media;
+
+  const [stored] = await storedFiles(`${user.id}/`);
+  await unlink(join(mediaRoot, stored));
+
+  const file = await download(token, memory.id, media.id);
+  assert.equal(file.status, 404);
+  assert.deepEqual(await file.json(), { error: 'Media not found' });
+
+  const deleted = await request(`/memories/${memory.id}/media/${media.id}`, {
+    method: 'DELETE',
+    token,
+  });
+  assert.equal(deleted.status, 204);
+  const list = await request(`/memories/${memory.id}/media`, { token });
+  assert.deepEqual(list.body, { media: [] });
 });
 
 test.after(async () => {
