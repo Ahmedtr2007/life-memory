@@ -314,15 +314,24 @@ export function ProfilePage() {
           </h2>
         </div>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Create and rename your own categories, then assign them to your memories.
+          Create and rename your own categories and tags, then assign them to your memories.
         </p>
-        <Link
-          to="/categories"
-          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
-        >
-          Manage categories
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+          <Link
+            to="/categories"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
+          >
+            Manage categories
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+          <Link
+            to="/tags"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
+          >
+            Manage tags
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </div>
       </Card>
 
       <Card className="p-6 sm:p-8">

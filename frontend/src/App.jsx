@@ -15,6 +15,7 @@ import { ProfilePage } from './pages/ProfilePage.jsx';
 import { RegisterPage } from './pages/RegisterPage.jsx';
 import { ResetPasswordPage } from './pages/ResetPasswordPage.jsx';
 import { StatisticsPage } from './pages/StatisticsPage.jsx';
+import { TagsPage } from './pages/TagsPage.jsx';
 import { VerifyEmailPage } from './pages/VerifyEmailPage.jsx';
 
 export default function App() {
@@ -46,7 +47,10 @@ export default function App() {
                   title="My Memories"
                   description="Every moment you have saved, in one browsable library."
                   Icon={NotebookPen}
-                  actions={[{ to: '/categories', label: 'Manage categories' }]}
+                  actions={[
+                    { to: '/categories', label: 'Manage categories' },
+                    { to: '/tags', label: 'Manage tags' },
+                  ]}
                   items={[
                     'Grid and list views with photo thumbnails',
                     'Categories, tags and favourites to keep things tidy',
@@ -74,6 +78,7 @@ export default function App() {
             <Route path="explore" element={<ExplorePage />} />
             <Route path="statistics" element={<StatisticsPage />} />
             <Route path="categories" element={<CategoriesPage />} />
+            <Route path="tags" element={<TagsPage />} />
             <Route path="settings" element={<ProfilePage />} />
             <Route path="profile" element={<Navigate to="/settings" replace />} />
           </Route>
