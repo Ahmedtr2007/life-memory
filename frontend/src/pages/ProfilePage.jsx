@@ -1,16 +1,18 @@
 import {
-  Monitor,
-  Moon,
-  Sun,
-  UserRound,
   AlertTriangle,
+  ArrowRight,
+  FolderPlus,
   KeyRound,
   Mail,
+  Monitor,
+  Moon,
   ShieldCheck,
+  Sun,
   Trash2,
+  UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Alert } from '../components/ui/Alert.jsx';
 import { Avatar } from '../components/ui/Avatar.jsx';
 import { Button } from '../components/ui/Button.jsx';
@@ -302,6 +304,25 @@ export function ProfilePage() {
             );
           })}
         </div>
+      </Card>
+
+      <Card className="p-6 sm:p-8">
+        <div className="flex items-center gap-2">
+          <FolderPlus className="size-4 text-brand-600" aria-hidden="true" />
+          <h2 className="text-sm font-semibold tracking-wide text-slate-700 uppercase dark:text-slate-200">
+            Organization
+          </h2>
+        </div>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Create and rename your own categories, then assign them to your memories.
+        </p>
+        <Link
+          to="/categories"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300"
+        >
+          Manage categories
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </Link>
       </Card>
 
       <Card className="p-6 sm:p-8">

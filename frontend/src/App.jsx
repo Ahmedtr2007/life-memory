@@ -4,6 +4,7 @@ import { Layout } from './components/Layout.jsx';
 import { ProtectedRoute } from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { AssistantPage } from './pages/AssistantPage.jsx';
+import { CategoriesPage } from './pages/CategoriesPage.jsx';
 import { ComingSoonPage } from './pages/ComingSoonPage.jsx';
 import { DashboardPage } from './pages/DashboardPage.jsx';
 import { ExplorePage } from './pages/ExplorePage.jsx';
@@ -45,6 +46,7 @@ export default function App() {
                   title="My Memories"
                   description="Every moment you have saved, in one browsable library."
                   Icon={NotebookPen}
+                  actions={[{ to: '/categories', label: 'Manage categories' }]}
                   items={[
                     'Grid and list views with photo thumbnails',
                     'Categories, tags and favourites to keep things tidy',
@@ -71,6 +73,7 @@ export default function App() {
             <Route path="assistant" element={<AssistantPage />} />
             <Route path="explore" element={<ExplorePage />} />
             <Route path="statistics" element={<StatisticsPage />} />
+            <Route path="categories" element={<CategoriesPage />} />
             <Route path="settings" element={<ProfilePage />} />
             <Route path="profile" element={<Navigate to="/settings" replace />} />
           </Route>
