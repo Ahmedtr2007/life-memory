@@ -55,7 +55,7 @@ export function tagUsageCounts(tags = [], memories = []) {
   const byTag = {};
 
   for (const memory of memories) {
-    for (const tagId of memoryTagIds(memory)) {
+    for (const tagId of new Set(memoryTagIds(memory))) {
       byTag[tagId] = (byTag[tagId] ?? 0) + 1;
     }
   }

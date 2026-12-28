@@ -117,13 +117,13 @@ export function TagsPage() {
       setTags((current) =>
         current.map((item) => (item.id === id ? data.tag : item)).sort(byName),
       );
-      setEditingTag(null);
+      setEditingTag((current) => (current && current.id === id ? null : current));
       setFeedback({ tone: 'success', message: `Tag “${data.tag.name}” updated.` });
     } catch (error) {
-      setEditingTag((current) => ({
-        ...current,
-        error: apiErrorMessage(error, 'Could not update the tag.'),
-      }));
+      const message = apiErrorMessage(error, 'Could not update the tag.');
+      setEditingTag((current) =>
+        current && current.id === id ? { ...current, error: message } : current,
+      );
     } finally {
       setBusy('');
     }
@@ -308,6 +308,7 @@ export function TagsPage() {
                             type="button"
                             variant="ghost"
                             size="sm"
+                            disabled={busy === `edit-tag-${tag.id}`}
                             onClick={() => setEditingTag(null)}
                           >
                             Cancel
@@ -429,7 +430,7 @@ export function TagsPage() {
                               return (
                                 <label
                                   key={tag.id}
-                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors ${
+                                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ring-1 transition-colors focus-within:ring-2 focus-within:ring-brand-500 ${
                                     checked
                                       ? 'cursor-pointer bg-brand-50 text-brand-700 ring-brand-300 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-500/40'
                                       : atLimit

@@ -34,6 +34,10 @@ test('toggleTagId respects the 20-tag schema limit', () => {
   assert.equal(canAddTag(full), false);
   assert.deepEqual(toggleTagId(full, 'extra'), full);
   assert.equal(canAddTag(full.slice(0, 19)), true);
+  // Removing an existing tag stays allowed at the limit.
+  const removed = toggleTagId(full, 't0');
+  assert.equal(removed.length, MAX_TAGS_PER_MEMORY - 1);
+  assert.equal(removed.includes('t0'), false);
 });
 
 test('memoryTagIds and tagIdsEqual handle many-to-many tag editing', () => {
@@ -51,6 +55,12 @@ test('tagUsageCounts counts how many memories use each tag', () => {
   );
   assert.deepEqual(counts.byTag, { t1: 2, t2: 1 });
   assert.deepEqual(counts.forTags, [2, 1]);
+});
+
+test('tagUsageCounts counts a duplicate tagId in one memory once', () => {
+  const counts = tagUsageCounts([{ id: 't1' }], [{ tagIds: ['t1', 't1', 't1'] }]);
+  assert.deepEqual(counts.byTag, { t1: 1 });
+  assert.deepEqual(counts.forTags, [1]);
 });
 
 test('pageCount and fetchAllPages read beyond the first 100 items', async () => {
@@ -72,5 +82,50 @@ test('pageCount and fetchAllPages read beyond the first 100 items', async () => 
   assert.deepEqual(calls, [
     { path: '/api/tags', page: 1, limit: 100 },
     { path: '/api/tags', page: 2, limit: 100 },
+  ]);
+});
+
+test('fetchAllPages stops after one request when total is zero', async () => {
+  const calls = [];
+  const get = async (path, config) => {
+    calls.push({ path, ...config.params });
+    return { data: { tags: [], total: 0 } };
+  };
+
+  assert.deepEqual(await fetchAllPages(get, '/api/tags', 'tags'), []);
+  assert.deepEqual(calls, [{ path: '/api/tags', page: 1, limit: 100 }]);
+});
+
+test('fetchAllPages propagates a failing page request', async () => {
+  const get = async (path, config) => {
+    if (config.params.page === 2) throw new Error('boom');
+    return {
+      data: { tags: Array.from({ length: 100 }, (_, i) => ({ id: `t${i}` })), total: 150 },
+    };
+  };
+
+  await assert.rejects(() => fetchAllPages(get, '/api/tags', 'tags'), /boom/);
+});
+
+test('fetchAllPages keeps the first-page page count when total changes mid-walk', async () => {
+  const calls = [];
+  const get = async (path, config) => {
+    const page = config.params.page;
+    calls.push({ path, page, limit: config.params.limit });
+    if (page === 1) {
+      return {
+        data: { tags: Array.from({ length: 100 }, (_, i) => ({ id: `t${i}` })), total: 250 },
+      };
+    }
+    // Another client deleted items mid-walk: total shrinks but the loop stays fixed.
+    return { data: { tags: [{ id: `p${page}` }], total: 50 } };
+  };
+
+  const tags = await fetchAllPages(get, '/api/tags', 'tags');
+  assert.equal(tags.length, 102);
+  assert.deepEqual(calls, [
+    { path: '/api/tags', page: 1, limit: 100 },
+    { path: '/api/tags', page: 2, limit: 100 },
+    { path: '/api/tags', page: 3, limit: 100 },
   ]);
 });
