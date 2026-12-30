@@ -2,12 +2,16 @@ import cors from 'cors';
 import express from 'express';
 import { env } from './config/env.js';
 import { createCorsOptions } from './lib/cors-origins.js';
+import { parseTrustProxy } from './lib/trust-proxy.js';
 import { createRateLimiter } from './middleware/rateLimit.js';
 import routes from './routes/index.js';
 
 const app = express();
 
 app.disable('x-powered-by');
+
+// Rate limiting keys on req.ip, so proxy trust must be explicit (LM-274/285).
+app.set('trust proxy', parseTrustProxy(env.TRUST_PROXY));
 
 // User-generated content is returned as JSON; prevent MIME sniffing and make
 // sure responses can never be rendered as an active HTML document (LM-275).

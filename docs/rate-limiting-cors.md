@@ -33,11 +33,14 @@ configured, so clients cannot spoof their way out of a limit.
   are per-instance and a shared store (for example Redis) would be needed to
   enforce global limits.
 - **Reverse proxy.** Behind a reverse proxy or load balancer, configure Express
-  `trust proxy` (for example `app.set('trust proxy', 1)` or the proxy's exact
-  address/subnet) so `req.ip` reflects the real client address. Without it, all
-  clients appear as the proxy IP and share a single bucket. Do not blindly
-  trust `X-Forwarded-For` from untrusted hops: that would let clients spoof
-  arbitrary IPs and bypass the limit.
+  `trust proxy` with the `TRUST_PROXY` environment variable (LM-285): a hop
+  count (for example `TRUST_PROXY=1`) or the proxy's exact address/subnet list
+  (for example `TRUST_PROXY=10.0.0.0/8`), applied by `app.js` at startup. This
+  makes `req.ip` reflect the real client address. Without it (the default
+  `false`), all clients appear as the proxy IP and share a single bucket.
+  Wildcards such as `*` and `true` are rejected by env validation: do not
+  blindly trust `X-Forwarded-For` from untrusted hops, as that would let clients
+  spoof arbitrary IPs and bypass the limit. See `docs/deployment.md`.
 
 | Bucket | Environment variables | Default |
 | --- | --- | --- |

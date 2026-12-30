@@ -33,6 +33,8 @@ npm run start      # production backend
 
 Backend health check: `GET http://localhost:4000/api/health`
 
+Production deployment (managed PostgreSQL + pgvector, production env templates, frontend build and reverse-proxy requirements) is documented in [docs/deployment.md](./docs/deployment.md).
+
 ## Environment strategy (LM-214)
 
 - Backend secrets/DB config live in `backend/.env`, loaded and validated by `backend/src/config/env.js` with Zod. The app refuses to start with a malformed environment, and requires `JWT_SECRET` in production.

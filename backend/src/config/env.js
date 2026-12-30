@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 import { parseAllowedOrigins } from '../lib/cors-origins.js';
+import { parseTrustProxy } from '../lib/trust-proxy.js';
 
 // Load backend/.env into process.env before validation.
 dotenv.config();
@@ -23,6 +24,25 @@ const envSchema = z
           }
         },
         { message: 'CORS_ORIGIN must be a comma-separated list of valid http(s) origins without "*"' },
+      ),
+    // Reverse proxy trust for req.ip behind a proxy (LM-274 / LM-285): false
+    // (default, ignore X-Forwarded-For), hop count (1..10), or IP/CIDR list.
+    TRUST_PROXY: z
+      .string()
+      .default('false')
+      .refine(
+        (value) => {
+          try {
+            parseTrustProxy(value);
+            return true;
+          } catch {
+            return false;
+          }
+        },
+        {
+          message:
+            'TRUST_PROXY must be false, a hop count (1-10), or a comma-separated list of IP addresses/subnets without "*"',
+        },
       ),
     // Per-IP rate limiting (LM-274). Auth endpoints use a stricter bucket.
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86_400_000).default(15 * 60 * 1000),
