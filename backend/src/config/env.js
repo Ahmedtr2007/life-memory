@@ -91,6 +91,16 @@ const envSchema = z
       });
     }
 
+    // The console transport prints verification/reset links (one-time secrets)
+    // to the server log; production must deliver mail through the webhook.
+    if (value.NODE_ENV === 'production' && value.MAIL_TRANSPORT === 'console') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_TRANSPORT'],
+        message: 'MAIL_TRANSPORT must be webhook in production',
+      });
+    }
+
     if (value.AI_RETRIEVAL_MODE === 'semantic' && !value.OPENAI_API_KEY) {
       ctx.addIssue({
         code: 'custom',

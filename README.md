@@ -38,6 +38,7 @@ Backend health check: `GET http://localhost:4000/api/health`
 - Backend secrets/DB config live in `backend/.env`, loaded and validated by `backend/src/config/env.js` with Zod. The app refuses to start with a malformed environment, and requires `JWT_SECRET` in production.
 - Frontend config lives in `frontend/.env`; only variables prefixed with `VITE_` are exposed to the browser. Never put a secret there.
 - `.env` files are ignored by Git; only `.env.example` templates are committed.
+- Per-environment secret handling, generation and rotation: see [docs/environment-secrets.md](./docs/environment-secrets.md).
 
 ## Database schema (LM-219 / LM-220)
 
