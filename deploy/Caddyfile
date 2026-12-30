@@ -1,0 +1,31 @@
+# Production HTTPS reverse proxy for LIFE MEMORY (LM-287).
+# Run from the repository root (see docs/https.md):
+#   caddy run --config deploy/Caddyfile --adapter caddyfile
+# Replace app.example.com with the public hostname. Caddy obtains/renews a
+# Let's Encrypt certificate automatically (ports 80 and 443 must be reachable
+# and DNS must point at this host) and redirects HTTP 80 -> HTTPS 443.
+app.example.com {
+	encode zstd gzip
+
+	header {
+		# HSTS is only sent over HTTPS; this site block is HTTPS-only.
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# API: Caddy overwrites X-Forwarded-For/-Proto/-Host with the real client
+	# values (client-supplied ones are not trusted). TRUST_PROXY=1 matches.
+	handle /api/* {
+		reverse_proxy 127.0.0.1:4000
+	}
+
+	# Built Vite SPA (npm run build -> frontend/dist). Deep links fall back to
+	# index.html; hashed assets are cached long-term, index.html is not.
+	handle {
+		root * /srv/life-memory/frontend/dist
+		header Cache-Control "no-cache"
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server
+	}
+}

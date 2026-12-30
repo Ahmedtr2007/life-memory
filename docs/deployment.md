@@ -7,9 +7,10 @@ Prerequisites:
 
 - Node.js >= 20 and npm >= 10 (see `engines` in the root `package.json`).
 - A managed PostgreSQL instance that provides **pgvector >= 0.5.0** and `citext`.
-- A reverse proxy in front of the API for HTTPS/TLS. The TLS, HSTS and proxy
-  configuration itself is tracked in LM-287; this runbook only covers what the
-  application needs from it.
+- An HTTPS reverse proxy in front of the API. The ready-to-use Caddy config
+  (`deploy/Caddyfile`), certificate issuance, HSTS and verification steps are in
+  [docs/https.md](./https.md); this runbook covers what the application needs
+  from it.
 - A persistent directory/volume for `MEDIA_STORAGE_DIR` (uploaded private media).
 
 ## 1. Install and build
@@ -140,34 +141,51 @@ service user.
 
 ## 5. Reverse proxy and trust proxy
 
-The API is designed to sit behind an HTTPS reverse proxy (configuration owned by
-LM-287). Two application-level requirements:
+The API sits behind an HTTPS reverse proxy. Use `deploy/Caddyfile` and the
+steps in [docs/https.md](./https.md); it terminates TLS on 443, redirects HTTP
+80 → HTTPS, adds HSTS, serves `frontend/dist`, and proxies `/api` to
+`127.0.0.1:4000`:
+
+```bash
+caddy run --config deploy/Caddyfile --adapter caddyfile
+```
+
+Application-level requirements:
 
 - **Real client IPs for rate limiting.** Rate limiting is keyed on `req.ip`,
   and `X-Forwarded-For` is ignored unless Express `trust proxy` is configured.
-  Set `TRUST_PROXY` to match your proxy topology: the hop count (usually `1` for
-  a single reverse proxy) or the proxy's exact IP/subnet list, for example
-  `TRUST_PROXY=1` or `TRUST_PROXY=10.0.0.0/8,172.16.0.0/12`. Values such as `*`
+  Set `TRUST_PROXY` to match your proxy topology: the hop count (`TRUST_PROXY=1`
+  for the single Caddy hop in `deploy/Caddyfile`) or the proxy's exact IP/subnet
+  list, for example `TRUST_PROXY=10.0.0.0/8,172.16.0.0/12`. Values such as `*`
   or `true` are rejected by validation because they let clients spoof their IP
   and bypass limits. See `docs/rate-limiting-cors.md`.
 - **HTTPS everywhere.** The refresh cookie is `Secure` in production and CORS
-  origins must be HTTPS. Terminate TLS at the proxy and forward `/api` to the
-  Node process.
+  origins must be HTTPS. The proxy overwrites client-supplied `X-Forwarded-*`
+  headers and forwards `/api` to the Node process only on loopback.
+- **Keep the API off the public internet.** The backend listens on `HOST`
+  (default `127.0.0.1`) and `PORT` (default `4000`); firewall off 4000 and only
+  expose 80/443 on the proxy.
+- **Certificate renewal.** Automatic via Caddy/ACME; DNS must point at the host
+  and ports 80/443 must stay reachable. See [docs/https.md](./https.md).
 
 ## 6. Serve the frontend
 
-Upload `frontend/dist` to a static host or serve it from the reverse proxy:
+Upload `frontend/dist` to a static host or serve it from the reverse proxy.
+`deploy/Caddyfile` serves `/srv/life-memory/frontend/dist` and already:
 
-- Map `/api` (or the API's configured origin) to the backend process.
-- Serve `index.html` as the SPA fallback for every non-API, non-asset route
+- Maps `/api` to the backend process (`127.0.0.1:4000`).
+- Serves `index.html` as the SPA fallback for every non-API, non-asset route
   (`/login`, `/memories`, `/reset-password`, `/statistics`, etc.) so React
   Router handles deep links and email verification/reset links directly.
-- Cache hashed assets under `assets/` long-term; do not cache `index.html`
-  (it references the current bundle hashes).
+- Caches hashed assets under `assets/` long-term (`immutable`); `index.html` is
+  `no-cache` (it references the current bundle hashes).
+- Adds HSTS over HTTPS and redirects HTTP to HTTPS (see [docs/https.md](./https.md)).
 
 ## 7. Smoke test
 
-- `GET https://app.example.com/api/health` returns `200`.
+- `GET https://app.example.com/api/health` returns `200` over a valid certificate.
+- `curl -I http://app.example.com/` redirects to HTTPS, and HTTPS responses
+  carry `Strict-Transport-Security` (see `docs/https.md`).
 - The API log shows `[life-memory] api ready ... (production)`.
 - Register/login sets a `Secure` `HttpOnly` refresh cookie and refreshing works
   from the deployed frontend origin.

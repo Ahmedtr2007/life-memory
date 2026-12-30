@@ -33,7 +33,7 @@ npm run start      # production backend
 
 Backend health check: `GET http://localhost:4000/api/health`
 
-Production deployment (managed PostgreSQL + pgvector, production env templates, frontend build and reverse-proxy requirements) is documented in [docs/deployment.md](./docs/deployment.md).
+Production deployment (managed PostgreSQL + pgvector, production env templates, frontend build and reverse-proxy requirements) is documented in [docs/deployment.md](./docs/deployment.md), with HTTPS/TLS setup in [docs/https.md](./docs/https.md).
 
 ## Environment strategy (LM-214)
 
