@@ -15,6 +15,7 @@ import {
 } from '../lib/one-time-tokens.js';
 import { createRefreshTokenService } from '../lib/refresh-tokens.js';
 import { issueTokens } from '../lib/tokens.js';
+import { deleteAllUserEmbeddings } from './embedding.service.js';
 import { discardUserMedia } from './media.service.js';
 
 const SALT_ROUNDS = 10;
@@ -295,7 +296,12 @@ export async function changePassword(user, { currentPassword, newPassword }) {
   return sessionFor(updated);
 }
 
-export async function deleteAccount(user, { password }) {
+export async function deleteAccount(user, { password }, dependencies = {}) {
+  const {
+    deleteEmbeddings = deleteAllUserEmbeddings,
+    deleteUser = (id) => db.deleteUser(id),
+    discardMedia = discardUserMedia,
+  } = dependencies;
   const account = await db.findUserById(user.id);
   if (!account) {
     throw new HttpError(401, 'Session is no longer valid');
@@ -306,8 +312,24 @@ export async function deleteAccount(user, { password }) {
     throw new HttpError(400, 'Password is incorrect');
   }
 
-  await db.deleteUser(account.id);
-  // Account deletion cascaded the rows; remove the private media files as well.
-  await discardUserMedia(account.id);
+  // Purge in dependency order: pgvector embeddings first (while the memory
+  // rows still exist to identify them), then every owned store row, then the
+  // private media files on disk. Fail closed: an embedding purge error aborts
+  // deletion before rows or files are removed so the user can retry. Failures
+  // are logged by code only so paths or provider payloads never reach the logs.
+  try {
+    const result = await deleteEmbeddings(account.id);
+    if (!result.deleted && result.reason && result.reason !== 'DATABASE_URL not configured') {
+      console.warn(`[life-memory] embedding purge skipped (${result.reason})`);
+    }
+  } catch (error) {
+    console.warn(`[life-memory] embedding purge failed (${error?.code ?? error?.status ?? 'unknown'})`);
+    throw new HttpError(503, 'Account deletion could not complete, please try again', {
+      code: 'EMBEDDING_PURGE_FAILED',
+    });
+  }
+
+  await deleteUser(account.id);
+  await discardMedia(account.id);
   return { deleted: true };
 }
