@@ -9,11 +9,6 @@ export function favoriteRequest(memoryId, isFavorite) {
   };
 }
 
-/** Optimistic local state used while the API call is in flight. */
-export function toggleFavoriteLocal(memory) {
-  return { ...memory, isFavorite: !memory.isFavorite };
-}
-
 /** Merge the API's response into the local memory so callers stay in sync. */
 export function applyFavoriteResponse(memory, responseMemory) {
   return {

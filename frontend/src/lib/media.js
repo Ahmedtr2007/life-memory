@@ -76,13 +76,15 @@ export async function uploadMediaFile(api, memoryId, file) {
   form.append('file', file);
   const { data } = await api.post(`/api/memories/${memoryId}/media`, form, {
     headers: { 'Content-Type': undefined },
+    // Media can be up to 50 MB; the shared 10s client timeout would abort it mid-transfer.
+    timeout: 0,
   });
   return data.media;
 }
 
 /** Fetch a private media file as an object URL using the authenticated client. */
 export async function fetchMediaUrl(api, path) {
-  const { data } = await api.get(path, { responseType: 'blob' });
+  const { data } = await api.get(path, { responseType: 'blob', timeout: 0 });
   return URL.createObjectURL(data);
 }
 

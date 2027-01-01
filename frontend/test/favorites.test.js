@@ -4,7 +4,6 @@ import {
   applyFavoriteResponse,
   favoriteCounts,
   favoriteRequest,
-  toggleFavoriteLocal,
 } from '../src/lib/favorites.js';
 
 test('favoriteRequest uses PUT to add and DELETE to remove', () => {
@@ -16,14 +15,6 @@ test('favoriteRequest uses PUT to add and DELETE to remove', () => {
     method: 'delete',
     url: '/api/favorites/abc-123',
   });
-});
-
-test('toggleFavoriteLocal flips the flag without mutating the input', () => {
-  const memory = { id: 'm1', title: 'Coast', isFavorite: false };
-  const next = toggleFavoriteLocal(memory);
-  assert.equal(next.isFavorite, true);
-  assert.equal(memory.isFavorite, false);
-  assert.equal(toggleFavoriteLocal(next).isFavorite, false);
 });
 
 test('applyFavoriteResponse trusts the server flag and preserves other fields', () => {

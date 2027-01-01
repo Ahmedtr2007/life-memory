@@ -5,9 +5,11 @@ import {
   ALLOWED_MEDIA_TYPES,
   fetchMediaMemoryIds,
   extensionOf,
+  fetchMediaUrl,
   formatMediaSize,
   MAX_MEDIA_BYTES,
   mediaKind,
+  uploadMediaFile,
   validateMediaFile,
 } from '../src/lib/media.js';
 
@@ -65,6 +67,32 @@ test('extensionOf, mediaKind and formatMediaSize describe attachments', () => {
   assert.equal(formatMediaSize(512), '512 B');
   assert.equal(formatMediaSize(2048), '2.0 KB');
   assert.equal(formatMediaSize(2 * 1024 * 1024), '2.0 MB');
+});
+
+test('media upload and download requests opt out of the default client timeout', async () => {
+  const calls = [];
+  const api = {
+    post: async (path, form, config) => {
+      calls.push({ method: 'post', path, config });
+      return { data: { media: { id: 'media-1' } } };
+    },
+    get: async (path, config) => {
+      calls.push({ method: 'get', path, config });
+      return { data: new Blob(['x']) };
+    },
+  };
+
+  const file = new File(['x'], 'photo.png', { type: 'image/png' });
+  const uploaded = await uploadMediaFile(api, 'memory-1', file);
+  assert.equal(uploaded.id, 'media-1');
+
+  const url = await fetchMediaUrl(api, '/api/memories/memory-1/media/media-1/file');
+  assert.ok(url.startsWith('blob:'));
+  URL.revokeObjectURL(url);
+
+  assert.equal(calls[0].config.timeout, 0);
+  assert.equal(calls[1].config.timeout, 0);
+  assert.equal(calls[1].config.responseType, 'blob');
 });
 
 test('fetchMediaMemoryIds walks every page of each media group', async () => {

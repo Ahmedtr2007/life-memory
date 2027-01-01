@@ -32,7 +32,7 @@ import {
 const labelClass = 'mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200';
 const selectClass =
   'h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-200 dark:border-white/15 dark:bg-surface-50 dark:text-slate-100 dark:focus:border-brand-400 dark:focus:ring-brand-500/30';
-const dateFormatter = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
+const dateFormatter = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 const byName = (a, b) => a.name.localeCompare(b.name);
 
 const emptyFilters = {

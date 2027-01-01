@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Star,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -26,7 +27,7 @@ import {
 } from '../lib/media.js';
 import { fetchAllPages, toMemoryPatch } from '../lib/memories.js';
 
-const dateFormatter = new Intl.DateTimeFormat('en', { dateStyle: 'full' });
+const dateFormatter = new Intl.DateTimeFormat('en', { dateStyle: 'full', timeZone: 'UTC' });
 const byName = (a, b) => a.name.localeCompare(b.name);
 
 /** Memory Details page (LM-243): full information, attached media and actions. */
@@ -116,23 +117,25 @@ export function MemoryDetailsPage() {
     setMediaErrors([]);
     const errors = [];
     const uploaded = [];
+    const failed = [];
 
     for (const file of pendingFiles) {
       try {
         uploaded.push(await uploadMediaFile(api, id, file));
       } catch (error) {
+        failed.push(file);
         errors.push(`“${file.name}”: ${apiErrorMessage(error, 'Upload failed.')}`);
       }
     }
 
     if (uploaded.length) {
       setMedia((current) => [...current, ...uploaded]);
-      setPendingFiles([]);
       setFeedback({
         tone: 'success',
         message: `${uploaded.length} file${uploaded.length === 1 ? '' : 's'} attached.`,
       });
     }
+    setPendingFiles(failed);
     if (errors.length) setMediaErrors(errors);
     setUploading(false);
   }
@@ -378,8 +381,33 @@ export function MemoryDetailsPage() {
                 {pendingFiles.length ? (
                   <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300">
                     {pendingFiles.map((file) => (
-                      <li key={`${file.name}:${file.size}:${file.lastModified}`}>
-                        {file.name} ({formatMediaSize(file.size)})
+                      <li
+                        key={`${file.name}:${file.size}:${file.lastModified}`}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span className="min-w-0 truncate">
+                          {file.name} ({formatMediaSize(file.size)})
+                        </span>
+                        <button
+                          type="button"
+                          disabled={uploading}
+                          aria-label={`Remove ${file.name}`}
+                          onClick={() =>
+                            setPendingFiles((current) =>
+                              current.filter(
+                                (item) =>
+                                  !(
+                                    item.name === file.name &&
+                                    item.size === file.size &&
+                                    item.lastModified === file.lastModified
+                                  ),
+                              ),
+                            )
+                          }
+                          className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+                        >
+                          <X className="size-3.5" aria-hidden="true" />
+                        </button>
                       </li>
                     ))}
                   </ul>

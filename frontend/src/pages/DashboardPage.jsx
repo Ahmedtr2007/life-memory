@@ -17,6 +17,7 @@ import { api } from '../lib/api.js';
 import { fetchAllPages } from '../lib/memories.js';
 
 const dateFormatter = new Intl.DateTimeFormat('en', { dateStyle: 'medium' });
+const memoryDateFormatter = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 
 function greeting() {
   const hour = new Date().getHours();
@@ -276,7 +277,7 @@ export function DashboardPage() {
                     {memory.date && (
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays className="size-3.5" aria-hidden="true" />
-                        {dateFormatter.format(new Date(memory.date))}
+                        {memoryDateFormatter.format(new Date(memory.date))}
                       </span>
                     )}
                     {memory.location && (
