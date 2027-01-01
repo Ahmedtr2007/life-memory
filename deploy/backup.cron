@@ -1,0 +1,7 @@
+# LIFE MEMORY recurring PostgreSQL backup (LM-288).
+# Daily at 02:15 local time. Loads the production env file with Node's --env-file
+# (dotenv syntax, not shell syntax) and ensures BACKUP_DIR exists before logging.
+# Prefer deploy/life-memory-backup.timer on systemd hosts (it manages
+# EnvironmentFile and logging via journald).
+# File permissions: 0600 (contains no secrets, but protects backup metadata).
+15 2 * * * mkdir -p /srv/life-memory/backups && cd /srv/life-memory/backend && BACKUP_DIR=/srv/life-memory/backups /usr/bin/node --env-file=/srv/life-memory/backend/.env.production scripts/backup.mjs >> /srv/life-memory/backups/backup-cron.log 2>&1
